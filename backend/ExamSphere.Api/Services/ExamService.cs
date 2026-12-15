@@ -127,10 +127,16 @@ public sealed class ExamService(AppDbContext db)
         if (role == Roles.Examiner && exam.CreatedById != userId)
             return null;
 
-        return Map(
+        var dto = Map(
             exam,
             exam.Subject?.Name ?? "Unknown",
             GetStatus(exam, DateTime.UtcNow));
+
+        // Student clients do not need internal question IDs or peer assignment IDs.
+        // Never disclose the IDs of other students assigned to the same examination.
+        return role == Roles.Student
+            ? dto with { QuestionIds = [], StudentIds = [] }
+            : dto;
     }
 
     public async Task<ExamDto> UpdateAsync(

@@ -23,7 +23,7 @@ Returns the authenticated user's id, name, email and role.
 - GET `/admin/overview`
 - GET `/admin/users?role=Student`
 - POST `/admin/users`
-- PUT `/admin/users/{id}` with `fullName`, `email`, `password`, `role`
+- PUT `/admin/users/{id}` with `fullName`, `email`, and `role` (updates account details; it does not change the password)
 - PATCH `/admin/users/{id}/status` with `{ "isActive": false }`
 
 ## Catalogue
@@ -35,7 +35,7 @@ Returns the authenticated user's id, name, email and role.
 - PATCH `/subjects/{id}/deactivate` (Administrator)
 - GET `/questions?subjectId={guid}` (Administrator/Examiner)
 - POST `/questions` with `subjectId`, `text`, `difficulty`, `marks`, and four `{ text, isCorrect }` options (exactly one correct)
-- PUT `/questions/{id}` to update an unused question
+- PUT `/questions/{id}` to update an unused question, including its four option texts and correct-answer flag; questions already linked to an examination are protected
 - DELETE `/questions/{id}` to delete an unused question; questions already linked to exams are protected
 
 ## Examinations

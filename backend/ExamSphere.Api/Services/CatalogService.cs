@@ -73,11 +73,22 @@ public sealed class CatalogService(AppDbContext db)
         question.Text = request.Text.Trim();
         question.Marks = request.Marks;
         question.Difficulty = char.ToUpperInvariant(difficulty[0]) + difficulty[1..].ToLowerInvariant();
-        db.QuestionOptions.RemoveRange(question.Options);
-        question.Options = request.Options.Select(x => new QuestionOption { QuestionId = question.Id, Text = x.Text.Trim(), IsCorrect = x.IsCorrect }).ToList();
+        // Keep existing option rows and update them in-place. This preserves their
+        // IDs (which may be referenced by saved answers) and avoids delete/reinsert
+        // races or unnecessary foreign-key changes.
+        var existingOptions = question.Options.OrderBy(x => x.Id).ToList();
+        if (existingOptions.Count != 4)
+            throw new InvalidOperationException("The question does not have exactly four stored options and cannot be safely edited.");
+
+        for (var index = 0; index < existingOptions.Count; index++)
+        {
+            existingOptions[index].Text = request.Options[index].Text.Trim();
+            existingOptions[index].IsCorrect = request.Options[index].IsCorrect;
+        }
+
         await db.SaveChangesAsync();
         return new QuestionDto(question.Id, subject.Id, subject.Name, question.Text, question.Difficulty, question.Marks,
-            question.Options.Select(o => new QuestionOptionDto(o.Id, o.Text, o.IsCorrect)).ToList());
+            existingOptions.Select(o => new QuestionOptionDto(o.Id, o.Text, o.IsCorrect)).ToList());
     }
 
     public async Task<bool> DeleteQuestionAsync(Guid id)

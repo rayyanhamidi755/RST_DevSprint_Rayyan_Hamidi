@@ -227,21 +227,114 @@ function OverviewPage({ role, notify }) {
 }
 
 function PeoplePage({ notify }) {
+  const emptyForm = { fullName: '', email: '', password: '', role: 'Student' }
   const [users, setUsers] = useState([])
-  const [form, setForm] = useState({ fullName: '', email: '', password: '', role: 'Student' })
-  const [busy, setBusy] = useState(false); const [error, setError] = useState('')
-  const load = useCallback(() => api('/admin/users').then(setUsers).catch(err => setError(err.message)), [])
+  const [form, setForm] = useState(emptyForm)
+  const [editingUser, setEditingUser] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() =>
+    api('/admin/users').then(setUsers).catch(err => setError(err.message)), [])
+
   useEffect(() => { load() }, [load])
-  async function create(event) {
-    event.preventDefault(); setBusy(true); setError('')
-    try { await post('/admin/users', form); setForm({ fullName: '', email: '', password: '', role: 'Student' }); await load(); notify('Account created successfully.') }
-    catch (err) { setError(err.message) } finally { setBusy(false) }
+
+  function resetForm() {
+    setEditingUser(null)
+    setForm(emptyForm)
+    setError('')
   }
+
+  function startEditing(user) {
+    setEditingUser(user)
+    setForm({ fullName: user.fullName, email: user.email, password: '', role: user.role })
+    setError('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function saveUser(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      if (editingUser) {
+        await put(`/admin/users/${editingUser.id}`, {
+          fullName: form.fullName,
+          email: form.email,
+          role: form.role,
+        })
+        notify('Account details updated successfully.')
+      } else {
+        await post('/admin/users', form)
+        notify('Account created successfully.')
+      }
+      resetForm()
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function toggle(user) {
-    try { await patch(`/admin/users/${user.id}/status`, { isActive: !user.isActive }); await load(); notify(`${user.fullName} ${user.isActive ? 'deactivated' : 'activated'}.`) }
-    catch (err) { setError(err.message) }
+    setError('')
+    try {
+      await patch(`/admin/users/${user.id}/status`, { isActive: !user.isActive })
+      await load()
+      notify(`${user.fullName} ${user.isActive ? 'deactivated' : 'activated'}.`)
+    } catch (err) {
+      setError(err.message)
+    }
   }
-  return <><PageIntro eyebrow="INSTITUTION" title="People & access" description="Create accounts and control access for examiners and students." /><div className="content-grid"><section className="panel"><div className="panel-heading"><div><h3>Create an account</h3><p>New accounts can sign in immediately.</p></div></div><form className="form-grid" onSubmit={create}><label>Full name<input value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} required minLength="2" /></label><label>Email address<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required /></label><label>Temporary password<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required minLength="8" /></label><label>Role<select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option>Student</option><option>Examiner</option><option>Administrator</option></select></label><div className="form-actions"><button className="button button-primary" disabled={busy}>{busy ? 'Creating…' : 'Create account'} <span>＋</span></button></div>{error && <div className="inline-error full-span">{error}</div>}</form></section><section className="panel table-panel"><div className="panel-heading"><div><h3>Directory</h3><p>{users.length} accounts in the institution</p></div><span className="soft-badge">{users.filter(x => x.isActive).length} active</span></div><div className="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Status</th><th /></tr></thead><tbody>{users.map(user => <tr key={user.id}><td><div className="person-cell"><div className="avatar small">{initials(user.fullName)}</div><div><strong>{user.fullName}</strong><small>{user.email}</small></div></div></td><td><span className="role-tag">{user.role}</span></td><td><StatusPill active={user.isActive} /></td><td><button className="table-action" onClick={() => toggle(user)}>{user.isActive ? 'Deactivate' : 'Activate'}</button></td></tr>)}</tbody></table></div></section></div></>
+
+  return <>
+    <PageIntro eyebrow="INSTITUTION" title="People & access" description="Create accounts, update user details and control access for examiners and students." />
+    <div className="content-grid">
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h3>{editingUser ? 'Edit account' : 'Create an account'}</h3>
+            <p>{editingUser ? 'Update the selected account details.' : 'New accounts can sign in immediately.'}</p>
+          </div>
+          {editingUser && <span className="soft-badge">Editing</span>}
+        </div>
+        <form className="form-grid" onSubmit={saveUser}>
+          <label>Full name<input value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} required minLength="2" maxLength="120" /></label>
+          <label>Email address<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required maxLength="255" /></label>
+          {!editingUser && <label>Temporary password<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required minLength="8" maxLength="100" autoComplete="new-password" /></label>}
+          <label>Role<select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option>Student</option><option>Examiner</option><option>Administrator</option></select></label>
+          {editingUser && <p className="muted full-span">Password is not changed when editing an account. Existing examination records remain associated with this user.</p>}
+          {error && <div className="inline-error full-span">{error}</div>}
+          <div className="form-actions full-span" style={{ gap: 9 }}>
+            {editingUser && <button type="button" className="button button-secondary" onClick={resetForm} disabled={busy}>Cancel editing</button>}
+            <button className="button button-primary" disabled={busy}>{busy ? (editingUser ? 'Saving…' : 'Creating…') : (editingUser ? 'Save changes' : 'Create account')} <span>{editingUser ? '→' : '＋'}</span></button>
+          </div>
+        </form>
+      </section>
+      <section className="panel table-panel">
+        <div className="panel-heading">
+          <div><h3>Directory</h3><p>{users.length} accounts in the institution</p></div>
+          <span className="soft-badge">{users.filter(x => x.isActive).length} active</span>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>{users.map(user => <tr key={user.id}>
+              <td><div className="person-cell"><div className="avatar small">{initials(user.fullName)}</div><div><strong>{user.fullName}</strong><small>{user.email}</small></div></div></td>
+              <td><span className="role-tag">{user.role}</span></td>
+              <td><StatusPill active={user.isActive} /></td>
+              <td>
+                <button className="table-action" onClick={() => startEditing(user)}>Edit</button>
+                <button className="table-action" onClick={() => toggle(user)}>{user.isActive ? 'Deactivate' : 'Activate'}</button>
+              </td>
+            </tr>)}</tbody>
+          </table>
+          {!users.length && <EmptyState title="No accounts found" text="Create an account to add someone to the institution." />}
+        </div>
+      </section>
+    </div>
+  </>
 }
 
 function SubjectsPage({ notify }) {
@@ -254,14 +347,142 @@ function SubjectsPage({ notify }) {
 }
 
 function QuestionsPage({ notify }) {
-  const [subjects, setSubjects] = useState([]); const [questions, setQuestions] = useState([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ subjectId: '', text: '', difficulty: 'Medium', marks: 1, options: ['', '', '', ''], correct: 0 })
-  const load = useCallback(async () => { const [s, q] = await Promise.all([api('/subjects'), api('/questions')]); setSubjects(s); setQuestions(q); if (!form.subjectId && s.length) setForm(prev => ({ ...prev, subjectId: s[0].id })) }, [form.subjectId])
+  const emptyForm = { subjectId: '', text: '', difficulty: 'Medium', marks: 1, options: ['', '', '', ''], correct: 0 }
+  const [subjects, setSubjects] = useState([])
+  const [questions, setQuestions] = useState([])
+  const [form, setForm] = useState(emptyForm)
+  const [editingQuestion, setEditingQuestion] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    const [subjectRows, questionRows] = await Promise.all([api('/subjects'), api('/questions')])
+    setSubjects(subjectRows)
+    setQuestions(questionRows)
+    if (!form.subjectId && subjectRows.length) {
+      setForm(prev => ({ ...prev, subjectId: subjectRows[0].id }))
+    }
+  }, [form.subjectId])
+
   useEffect(() => { load().catch(err => setError(err.message)) }, [load])
-  function updateOption(index, value) { setForm(prev => ({ ...prev, options: prev.options.map((x, i) => i === index ? value : x) })) }
-  async function deleteQuestion(question) { if (!window.confirm('Delete this question? Questions already used in an exam are protected.')) return; try { await api(`/questions/${question.id}`, { method: 'DELETE' }); await load(); notify('Question deleted.') } catch (err) { setError(err.message) } }
-  async function create(event) { event.preventDefault(); setBusy(true); setError(''); try { await post('/questions', { subjectId: form.subjectId, text: form.text, difficulty: form.difficulty, marks: Number(form.marks), options: form.options.map((text, i) => ({ text, isCorrect: i === Number(form.correct) })) }); setForm(prev => ({ ...prev, text: '', options: ['', '', '', ''] })); await load(); notify('Question saved to the question bank.') } catch (err) { setError(err.message) } finally { setBusy(false) } }
-  return <><PageIntro eyebrow="QUESTION BANK" title="Build better assessments" description="Create four-option MCQs with server-side answer keys and difficulty levels." /><div className="content-grid question-layout"><section className="panel"><div className="panel-heading"><div><h3>New multiple-choice question</h3><p>Only the correct option is used by the evaluation engine.</p></div><span className="soft-badge">MCQ · 4 options</span></div><form onSubmit={create} className="form-stack"><label>Subject<select value={form.subjectId} onChange={e => setForm({ ...form, subjectId: e.target.value })} required><option value="">Choose a subject</option>{subjects.map(s => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}</select></label><label>Question prompt<textarea rows="4" value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} placeholder="Write a clear question…" required minLength="10" /></label><div className="option-label">ANSWER OPTIONS <span>Select the correct answer</span></div><div className="options-editor">{form.options.map((option, i) => <div className={`option-input ${Number(form.correct) === i ? 'correct-option' : ''}`} key={i}><button type="button" className="radio-choice" onClick={() => setForm({ ...form, correct: i })}>{Number(form.correct) === i ? '✓' : String.fromCharCode(65 + i)}</button><input value={option} onChange={e => updateOption(i, e.target.value)} placeholder={`Option ${String.fromCharCode(65 + i)}`} required /></div>)}</div><div className="form-grid two"><label>Difficulty<select value={form.difficulty} onChange={e => setForm({ ...form, difficulty: e.target.value })}><option>Easy</option><option>Medium</option><option>Hard</option></select></label><label>Marks<input type="number" min="0.5" max="100" step="0.5" value={form.marks} onChange={e => setForm({ ...form, marks: e.target.value })} required /></label></div>{error && <div className="inline-error">{error}</div>}<button className="button button-primary" disabled={busy || !subjects.length}>{busy ? 'Saving question…' : 'Save question'} <span>＋</span></button></form></section><section className="panel table-panel"><div className="panel-heading"><div><h3>Question bank</h3><p>{questions.length} questions · all subjects</p></div></div><div className="question-list">{questions.map((q, i) => <article className="question-row" key={q.id}><div className="question-index">{String(i + 1).padStart(2, '0')}</div><div className="question-body"><div className="question-meta"><span>{q.subjectName}</span><span className={`difficulty ${q.difficulty.toLowerCase()}`}>{q.difficulty}</span><span>{q.marks} marks</span><button className="table-action" onClick={() => deleteQuestion(q)}>Delete</button></div><strong>{q.text}</strong><div className="question-options">{q.options.map((o, oi) => <span className={o.isCorrect ? 'answer-correct' : ''} key={o.id}>{String.fromCharCode(65 + oi)}. {o.text}</span>)}</div></div></article>)}</div></section></div></>
+
+  function resetForm() {
+    setEditingQuestion(null)
+    setForm({ ...emptyForm, subjectId: subjects[0]?.id || '' })
+    setError('')
+  }
+
+  function startEditing(question) {
+    const options = [...question.options].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+    const correctIndex = options.findIndex(option => option.isCorrect === true)
+    setEditingQuestion(question)
+    setForm({
+      subjectId: question.subjectId,
+      text: question.text,
+      difficulty: question.difficulty,
+      marks: question.marks,
+      options: options.map(option => option.text),
+      correct: correctIndex >= 0 ? correctIndex : 0,
+    })
+    setError('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function updateOption(index, value) {
+    setForm(prev => ({ ...prev, options: prev.options.map((item, i) => i === index ? value : item) }))
+  }
+
+  async function deleteQuestion(question) {
+    if (!window.confirm('Delete this question? Questions already used in an examination are protected.')) return
+    setError('')
+    try {
+      await api(`/questions/${question.id}`, { method: 'DELETE' })
+      if (editingQuestion?.id === question.id) resetForm()
+      await load()
+      notify('Question deleted.')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function saveQuestion(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const payload = {
+      subjectId: form.subjectId,
+      text: form.text,
+      difficulty: form.difficulty,
+      marks: Number(form.marks),
+      options: form.options.map((text, index) => ({ text, isCorrect: index === Number(form.correct) })),
+    }
+    try {
+      if (editingQuestion) {
+        await put(`/questions/${editingQuestion.id}`, payload)
+        notify('Question updated successfully.')
+      } else {
+        await post('/questions', payload)
+        notify('Question saved to the question bank.')
+      }
+      resetForm()
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <PageIntro eyebrow="QUESTION BANK" title="Build better assessments" description="Create and maintain four-option MCQs with server-side answer keys and difficulty levels." />
+    <div className="content-grid question-layout">
+      <section className="panel">
+        <div className="panel-heading">
+          <div><h3>{editingQuestion ? 'Edit multiple-choice question' : 'New multiple-choice question'}</h3><p>Only the correct option is used by the evaluation engine.</p></div>
+          <span className="soft-badge">MCQ · 4 options</span>
+        </div>
+        {editingQuestion && <div className="inline-error" style={{ marginBottom: 14 }}>If this question is already attached to an examination, the server will block changes to protect that assessment.</div>}
+        <form onSubmit={saveQuestion} className="form-stack">
+          <label>Subject<select value={form.subjectId} onChange={e => setForm({ ...form, subjectId: e.target.value })} required><option value="">Choose a subject</option>{subjects.map(subject => <option key={subject.id} value={subject.id}>{subject.name} ({subject.code})</option>)}</select></label>
+          <label>Question prompt<textarea rows="4" value={form.text} onChange={e => setForm({ ...form, text: e.target.value })} placeholder="Write a clear question…" required minLength="10" maxLength="2000" /></label>
+          <div className="option-label">ANSWER OPTIONS <span>Select the correct answer</span></div>
+          <div className="options-editor">{form.options.map((option, index) => <div className={`option-input ${Number(form.correct) === index ? 'correct-option' : ''}`} key={index}>
+            <button type="button" className="radio-choice" aria-label={`Mark option ${String.fromCharCode(65 + index)} as correct`} onClick={() => setForm({ ...form, correct: index })}>{Number(form.correct) === index ? '✓' : String.fromCharCode(65 + index)}</button>
+            <input value={option} onChange={e => updateOption(index, e.target.value)} placeholder={`Option ${String.fromCharCode(65 + index)}`} required maxLength="500" />
+          </div>)}</div>
+          <div className="form-grid two">
+            <label>Difficulty<select value={form.difficulty} onChange={e => setForm({ ...form, difficulty: e.target.value })}><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+            <label>Marks<input type="number" min="0.5" max="100" step="0.5" value={form.marks} onChange={e => setForm({ ...form, marks: e.target.value })} required /></label>
+          </div>
+          {error && <div className="inline-error">{error}</div>}
+          <div className="form-actions" style={{ gap: 9 }}>
+            {editingQuestion && <button type="button" className="button button-secondary" onClick={resetForm} disabled={busy}>Cancel editing</button>}
+            <button className="button button-primary" disabled={busy || !subjects.length}>{busy ? 'Saving question…' : (editingQuestion ? 'Save changes' : 'Save question')} <span>{editingQuestion ? '→' : '＋'}</span></button>
+          </div>
+        </form>
+      </section>
+      <section className="panel table-panel">
+        <div className="panel-heading"><div><h3>Question bank</h3><p>{questions.length} questions · all subjects</p></div></div>
+        <div className="question-list">
+          {questions.map((question, index) => <article className="question-row" key={question.id}>
+            <div className="question-index">{String(index + 1).padStart(2, '0')}</div>
+            <div className="question-body">
+              <div className="question-meta">
+                <span>{question.subjectName}</span>
+                <span className={`difficulty ${question.difficulty.toLowerCase()}`}>{question.difficulty}</span>
+                <span>{question.marks} marks</span>
+                <button className="table-action" onClick={() => startEditing(question)}>Edit</button>
+                <button className="table-action" onClick={() => deleteQuestion(question)}>Delete</button>
+              </div>
+              <strong>{question.text}</strong>
+              <div className="question-options">{question.options.map((option, optionIndex) => <span className={option.isCorrect ? 'answer-correct' : ''} key={option.id}>{String.fromCharCode(65 + optionIndex)}. {option.text}</span>)}</div>
+            </div>
+          </article>)}
+          {!questions.length && <EmptyState title="No questions yet" text="Create your first multiple-choice question to populate the bank." />}
+        </div>
+      </section>
+    </div>
+  </>
 }
 
 function ExamsPage({ session, notify }) {

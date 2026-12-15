@@ -12,7 +12,7 @@ public record CreateUserRequest(
     [Required] string Role);
 public record CreateSubjectRequest([Required, MaxLength(120)] string Name, [Required, MaxLength(24)] string Code, [MaxLength(500)] string? Description);
 public record UpdateUserStatusRequest(bool IsActive);
-public record UpdateUserRequest([Required, MinLength(2), MaxLength(120)] string FullName, [Required, EmailAddress, MaxLength(255)] string Email, string Role);
+public record UpdateUserRequest([Required, MinLength(2), MaxLength(120)] string FullName, [Required, EmailAddress, MaxLength(255)] string Email, [Required] string Role);
 public record SubjectDto(Guid Id, string Name, string Code, string? Description, bool IsActive);
 public record OptionInput([Required, MaxLength(500)] string Text, bool IsCorrect);
 public record CreateQuestionRequest(Guid SubjectId, [Required, MinLength(10), MaxLength(2000)] string Text, [Required] string Difficulty, [Range(typeof(decimal), "0.5", "100")] decimal Marks, [Required] List<OptionInput> Options);
