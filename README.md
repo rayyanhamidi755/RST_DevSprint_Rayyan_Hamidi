@@ -1,88 +1,231 @@
 # ExamSphere
 
-**Online Examination & Monitoring System** — React + ASP.NET Core Web API + PostgreSQL.
+**Online Examination & Monitoring System**
 
-ExamSphere is a role-based examination platform for administrators, examiners and students. It focuses on the complete examination workflow: account access, subjects, MCQ questions, scheduled assessments, student attempts, server-side deadlines, automatic evaluation and browser activity review.
+ExamSphere is a role-based online examination platform built with **React, ASP.NET Core Web API, Entity Framework Core and PostgreSQL**. It supports examination setup, assigned student attempts, server-controlled deadlines, automatic MCQ evaluation, examiner-controlled result publication and best-effort browser activity monitoring.
 
-> This is a development/hackathon MVP scaffold generated during the project build. Review the implementation, run it locally, test all workflows and be ready to explain the security and deadline logic. Browser monitoring is best-effort and is not proof of misconduct.
+> **Project scope:** ExamSphere is a hackathon/MVP implementation. Browser activity events are review signals only; they do not prove misconduct or guarantee prevention of cheating.
 
-## Stack
+## Table of contents
 
-- Frontend: React 19 + Vite 8
-- Backend: C# + ASP.NET Core 10 Web API
-- ORM: Entity Framework Core 10
-- Database: PostgreSQL 18 via Npgsql
-- Authentication: JWT bearer tokens
-- API docs: Swagger UI
-- Frontend lint: Oxlint
+- [Features](#features)
+- [Application screenshots](#application-screenshots)
+- [Technology stack](#technology-stack)
+- [Roles and permissions](#roles-and-permissions)
+- [Examination lifecycle](#examination-lifecycle)
+- [Project structure](#project-structure)
+- [Prerequisites](#prerequisites)
+- [Run locally on Windows](#run-locally-on-windows)
+- [Demo accounts](#demo-accounts-development-only)
+- [Configuration and secrets](#configuration-and-secrets)
+- [API and Postman](#api-and-postman)
+- [Database and migrations](#database-and-migrations)
+- [Security controls and limitations](#security-controls-and-limitations)
+- [Verification checklist](#verification-checklist)
+- [RST DevSprint submission checklist](#rst-devsprint-submission-checklist)
+- [Documentation](#documentation)
 
-## What is implemented
+## Features
 
-### Administrator
-- Sign in with JWT.
-- View overview metrics.
-- Create users as Administrator, Examiner or Student.
-- Activate/deactivate accounts.
-- Create and deactivate subjects.
-- Create, review, update and delete MCQ questions (questions already linked to an exam are protected from edits/deletion).
-- Create exams and assign students.
-- Review results and activity events.
-- Publish or unpublish evaluated results for each examination.
+### Administration
+
+- JWT-based sign-in.
+- Dashboard with student/examiner counts, exam status, participation, attempts, results and monitoring-event summaries.
+- Create, update, activate and deactivate user accounts.
+- Create, update and deactivate subjects.
+- Create, edit and delete MCQ questions that are not already linked to an examination.
+- Create examinations, select questions, assign students, schedule the examination and publish/unpublish it.
+- Review results and activity events across the system.
+- Publish or unpublish all evaluated results for an examination.
 
 ### Examiner
-- Sign in with JWT.
-- Manage a question bank.
-- Create examinations, choose questions, schedule windows and assign students.
-- Review results and browser-activity signals for examinations they created.
+
+- Manage the question bank.
+- Create, update, publish and assign examinations they own.
+- Review results and monitoring events for examinations they created.
 - Publish or unpublish results for examinations they own.
 
 ### Student
-- View assigned, published examinations.
-- Start only inside the server-enforced schedule window.
-- Resume an in-progress attempt after refresh.
-- Save answers to PostgreSQL as they are selected.
-- Submit manually or be finalized after the server deadline.
-- View published results only; unpublished scores remain hidden until an Administrator or the owning Examiner releases them.
 
-### Integrity and evaluation
-- Correct MCQ answers are kept out of student-facing question responses.
-- Four options and exactly one correct answer are validated by the API.
-- Backend computes each attempt deadline as the earlier of the student's duration deadline and scheduled exam end.
-- A background service finalizes expired attempts every ten seconds; answer writes also check the server deadline.
-- MCQ marking is calculated on the server. Unanswered questions receive zero marks.
-- Results are generated as unpublished. Only an Administrator or the Examiner who owns the examination can publish/unpublish the results. Student APIs and submission receipts do not expose unpublished scores.
-- Tab-hidden, window-blur, fullscreen-exit, copy, paste and context-menu events can be logged.
-- Activity events are review signals only. Browser APIs cannot guarantee prevention or detection of all cheating.
+- View only assigned, published examinations.
+- Start an attempt only inside the server-enforced examination window.
+- Navigate between MCQs and view answered/unanswered progress.
+- Save answers to PostgreSQL and resume an in-progress attempt after refresh.
+- Submit manually or be finalized when the server-side deadline is reached.
+- View their own results only after an Administrator or the owning Examiner publishes them.
+
+### Evaluation and monitoring
+
+- Automatic MCQ evaluation on the server; unanswered questions receive zero marks.
+- One attempt per student per examination.
+- Attempt deadline is the earlier of the configured attempt duration and the examination end time.
+- A hosted background service checks for expired attempts every ten seconds; answer writes also enforce the server deadline.
+- Tab-hidden, window-blur, fullscreen-exit, copy, paste and context-menu events can be recorded.
+- Student-facing question DTOs omit correct-answer flags. Student-facing examination DTOs omit peer-assignment and question-bank management IDs.
+
+## Application screenshots
+
+Screenshots below show the local demonstration interface using sample development data.
+
+### Administrator dashboard
+
+![ExamSphere administrator dashboard](docs/screenshots/admin-dashboard.png)
+
+### Subject management and question bank
+
+| Subject management | Question bank |
+|---|---|
+| ![Subject management](docs/screenshots/subject-management.png) | ![Question bank](docs/screenshots/question-bank.png) |
+
+### Examination creation
+
+![Examination creation](docs/screenshots/exam-creation.png)
+
+### Student examination attempt
+
+![Student examination workspace](docs/screenshots/student-exam-attempt.png)
+
+### Published results and integrity monitoring
+
+| Published results | Integrity monitor |
+|---|---|
+| ![Published results](docs/screenshots/published-results.png) | ![Integrity monitor](docs/screenshots/integrity-monitor.png) |
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, Vite 8, JavaScript, CSS |
+| Backend | C#, ASP.NET Core 10 Web API |
+| ORM | Entity Framework Core 10 |
+| Database | PostgreSQL with Npgsql provider |
+| Authentication | JWT bearer authentication |
+| API documentation | Swagger / OpenAPI (Development only) |
+| API verification | Postman collection |
+| Version control | Git and GitHub |
+
+## Roles and permissions
+
+| Capability | Administrator | Examiner | Student |
+|---|:---:|:---:|:---:|
+| Manage user accounts | Yes | No | No |
+| Manage subjects | Yes | View active subjects | View active subjects |
+| Manage question bank | Yes | Yes | No |
+| Create/manage examinations | All examinations | Own examinations | No |
+| Assign students | Yes | Own examinations | No |
+| Start assigned examination | No | No | Yes |
+| View examination results | All | Own examinations | Own published results |
+| Publish examination results | Yes | Own examinations | No |
+| View monitoring events | All | Own examinations | No |
+| View dashboard | Yes | Scoped to own examinations | No |
+
+Authorization is enforced by backend policies and service-level ownership/assignment checks. Hiding a frontend button is not treated as authorization. Examiner dashboards scope exam, attempt, result and activity data to owned examinations; the active-examiner total is a system-wide aggregate count.
+
+## Examination lifecycle
+
+1. An Administrator or Examiner creates an examination with a subject, selected questions, assigned students, schedule, optional duration and passing marks.
+2. The examination is published. Only assigned students can see it.
+3. The student starts within the scheduled start/end window. The API creates or resumes that student's attempt.
+4. Answers are saved through the API. Refreshing the page restores the attempt and saved answers.
+5. The backend calculates the deadline as `min(start time + duration, scheduled end time)` and uses UTC server time.
+6. Manual submission or server-side expiry finalizes the attempt and generates an unpublished result.
+7. An Administrator or the Examiner who owns the examination publishes the results. Students can then see their own scores.
+
+The browser countdown is a display aid. The backend is authoritative for eligibility, answer saves and finalization.
+
+## Project structure
+
+```text
+RST_DevSprint_RayyanHamidi/
+├── backend/
+│   └── ExamSphere.Api/
+│       ├── Controllers/       # REST API endpoints
+│       ├── Data/              # DbContext and design-time factory
+│       ├── DTOs/              # Request and response contracts
+│       ├── Middleware/        # Centralized API exception handling
+│       ├── Migrations/        # EF Core migrations
+│       ├── Models/            # Database entities and role constants
+│       ├── Services/          # Business logic and background finalizer
+│       ├── Program.cs
+│       └── appsettings.json   # Non-secret defaults only
+├── frontend/
+│   ├── src/
+│   │   ├── lib/               # API client
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── App.jsx
+│   │   └── styles.css
+│   ├── .env.example
+│   └── package.json
+├── docs/
+│   ├── screenshots/
+│   ├── API-DOCUMENTATION.md
+│   ├── ARCHITECTURE.md
+│   ├── ER-DIAGRAM.md
+│   ├── HOW-TO-RUN.md
+│   ├── POSTMAN-TESTING.md
+│   └── SECURITY-REVIEW.md
+├── postman/
+│   ├── ExamSphere.postman_collection.json
+│   └── ExamSphere Local.postman_environment.json
+├── scripts/
+│   └── setup.ps1
+├── README.md
+└── .gitignore
+```
 
 ## Prerequisites
 
-- .NET 10 SDK
-- Node.js 22.12+ (or a current supported Node 22 release)
-- PostgreSQL 18 (or a compatible PostgreSQL version)
-- Git / GitHub Desktop
+- Windows PowerShell (the included setup script is a PowerShell script).
+- .NET 10 SDK.
+- Node.js 22.12 or later, with npm.
+- PostgreSQL installed and running locally.
+- PostgreSQL command-line tools `psql` and `createdb` available on `PATH`.
+- Git / GitHub Desktop.
+- Postman (for API verification).
 
-## Quick setup on Windows
+## Run locally on Windows
 
-1. Extract the project into your existing hackathon repository. Keep your repository's `.git` folder; this ZIP intentionally does not contain one.
-2. Open PowerShell at the extracted project root.
-3. Run the setup script:
+### 1. Get the source
+
+Clone your GitHub repository or extract the source into your existing repository folder. When copying files into an existing repository, keep its `.git` directory. Do not copy or publish local secrets.
+
+### 2. Run the setup script
+
+Open PowerShell at the project root:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\setup.ps1
 ```
 
-The script asks for the local PostgreSQL password and a unique Development demo password without echoing either, creates `examsphere_db` if needed, saves the connection string, JWT signing key and demo password in .NET User Secrets, restores .NET packages, generates `InitialCreate` if needed and applies all migrations.
+The script:
 
-The script prompts you to choose a unique Development demo password (minimum 12 characters) and stores it in local .NET User Secrets. No fixed demo password is embedded in the repository. The seeder runs only in the Development environment and only when the database has no users. Set the Postman collection variable `demoPassword` to this same password before running login requests.
+- Checks for the .NET SDK and PostgreSQL command-line tools.
+- Connects to the local PostgreSQL server and creates `examsphere_db` if it does not exist.
+- Stores the database connection string and generated JWT signing key in .NET User Secrets.
+- Prompts for a unique Development demo password (at least 12 characters) and stores it in User Secrets.
+- Restores backend packages, installs/updates the EF Core CLI tool, creates the initial migration only if it is absent, and applies migrations.
 
-4. Start the backend in terminal 1:
+The script expects the local PostgreSQL superuser to be named `postgres`. Adapt it if your local PostgreSQL setup uses another database user.
+
+### 3. Start the backend
+
+From the project root, in terminal 1:
 
 ```powershell
- dotnet run --project .\backend\ExamSphere.Api\ExamSphere.Api.csproj
+dotnet run --project .\backend\ExamSphere.Api\ExamSphere.Api.csproj
 ```
 
-5. Start the frontend in terminal 2:
+Default local endpoints:
+
+- API base: `http://localhost:5194`
+- Swagger UI: `http://localhost:5194/swagger` (Development only)
+- Health check: `http://localhost:5194/health`
+
+### 4. Start the frontend
+
+In terminal 2:
 
 ```powershell
 cd .\frontend
@@ -90,26 +233,49 @@ npm install
 npm run dev
 ```
 
-6. Open `http://127.0.0.1:5173` (or the Vite URL printed in your terminal).
-7. Open Swagger at `http://localhost:5194/swagger` (Development only) and health check at `http://localhost:5194/health`.
+Open the Vite URL printed in the terminal. The default development URL is `http://127.0.0.1:5173`.
 
-### Demo accounts (Development only)
+For a production frontend build:
 
-All three accounts are seeded on the first backend startup when the database has no users:
+```powershell
+npm run build
+```
+
+### 5. Verify the services
+
+- Open `http://localhost:5194/health`; expect a JSON response with `status: healthy`.
+- Open Swagger in Development to inspect protected endpoints.
+- Open the frontend and sign in with one of the Development accounts below.
+
+## Demo accounts (Development only)
+
+The demo seeder runs only when `ASPNETCORE_ENVIRONMENT=Development`, `Seed:Enabled` is true, and the Users table is empty.
 
 | Role | Email | Password |
 |---|---|---|
-| Administrator | `admin@examsphere.local` | The unique password chosen during setup |
-| Examiner | `examiner@examsphere.local` | The same configured Development password |
-| Student | `student@examsphere.local` | The same configured Development password |
+| Administrator | `admin@examsphere.local` | The unique password chosen by the setup script |
+| Examiner | `examiner@examsphere.local` | Same configured Development password |
+| Student | `student@examsphere.local` | Same configured Development password |
 
-The demo examiner owns a seeded Data Structures Fundamentals assessment assigned to the demo student. These accounts are Development-only. The seeder is invoked only when `ASPNETCORE_ENVIRONMENT=Development`; never run the application in Development in a publicly accessible environment. Existing local databases keep their already-seeded password; rotate any previously used demo password before sharing access.
+The seeded Examiner owns a sample Data Structures Fundamentals examination assigned to the seeded Student. Existing databases that already contain users are not reseeded; their existing password hashes remain unchanged. Do not use Development demo accounts in a public deployment.
 
-## Environment configuration
+## Configuration and secrets
 
-Frontend: copy `frontend/.env.example` to `frontend/.env` only if you need to change the API URL.
+### Frontend
 
-Backend: use .NET User Secrets or deployment environment variables. Do not store real passwords, database connection strings or signing keys in committed files. For deployment, override `AllowedHosts` with the exact API hostname and `Frontend:Origin` with the exact frontend origin; keep CORS origins specific (never `*`).
+The frontend reads `VITE_API_BASE_URL`. The example file is `frontend/.env.example`:
+
+```env
+VITE_API_BASE_URL=http://localhost:5194/api
+```
+
+Copy it to `frontend/.env` only when you need to change the API URL. Do not put private credentials in Vite environment variables; frontend variables are bundled into client-side code.
+
+### Backend
+
+Use .NET User Secrets for local development and environment variables or a managed secret store for deployment. The committed `appsettings.json` intentionally leaves the connection string and JWT key empty.
+
+To configure values manually from the project root:
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=examsphere_db;Username=postgres;Password=YOUR_LOCAL_PASSWORD" --project .\backend\ExamSphere.Api
@@ -117,84 +283,101 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Po
 dotnet user-secrets set "Jwt:Key" "YOUR_RANDOM_SECRET_AT_LEAST_32_BYTES" --project .\backend\ExamSphere.Api
 ```
 
-See [`docs/SECURITY-REVIEW.md`](docs/SECURITY-REVIEW.md) for implemented security controls, deployment requirements and known MVP limitations.
+The normal setup script also configures the JWT issuer/audience and Development seed password. Never commit real database passwords, JWT signing keys, tokens or `.env` files.
 
-## API overview
+## API and Postman
 
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/auth/login` | Public | Obtain JWT |
-| GET | `/api/auth/me` | Any authenticated role | Current identity |
-| GET | `/api/dashboard/overview` | Administrator, Examiner | Overview metrics |
-| GET/POST | `/api/admin/users` | Administrator | List/create accounts |
-| PUT | `/api/admin/users/{id}` | Administrator | Update account name/email/role |
-| PATCH | `/api/admin/users/{id}/status` | Administrator | Activate/deactivate account |
-| GET/POST | `/api/subjects` | Authenticated / Administrator | List/create subjects |
-| PUT | `/api/subjects/{id}` | Administrator | Update subject |
-| PATCH | `/api/subjects/{id}/deactivate` | Administrator | Deactivate subject |
-| GET/POST | `/api/questions` | Administrator, Examiner | List/create MCQs |
-| PUT/DELETE | `/api/questions/{id}` | Administrator, Examiner | Update/delete unused questions |
-| GET/POST | `/api/exams` | Authenticated / Administrator, Examiner | List/create exams |
-| PUT/DELETE | `/api/exams/{id}` | Administrator, owning Examiner | Update an exam / delete an eligible draft without attempts |
-| PATCH | `/api/exams/{id}/publish` | Administrator, owning Examiner | Publish/unpublish an exam |
-| POST | `/api/exams/{id}/assign` | Administrator, owning Examiner | Assign students |
-| POST | `/api/attempts/exams/{examId}/start` | Student | Start or resume attempt |
-| GET | `/api/attempts/{attemptId}` | Owning Student | Restore attempt |
-| PUT | `/api/attempts/{attemptId}/answers` | Owning Student | Save answer |
-| POST | `/api/attempts/{attemptId}/submit` | Owning Student | Finalize attempt |
-| POST | `/api/attempts/{attemptId}/events` | Owning Student | Record browser event |
-| GET | `/api/results/my` | Authenticated | Own/authorized results |
-| GET | `/api/results/exam/{examId}` | Administrator, owning Examiner | Exam results including hidden results |
-| PATCH | `/api/results/exam/{examId}/publication` | Administrator, owning Examiner | Publish/unpublish all evaluated results for an exam |
-| GET | `/api/monitoring/events` | Administrator, Examiner | Activity signals |
+The default API prefix is `http://localhost:5194/api`. Protected endpoints require:
 
-Protected endpoints require `Authorization: Bearer <token>`.
+```http
+Authorization: Bearer <access-token>
+```
+
+Interactive Swagger is available only in Development. The complete route inventory, request contracts, permissions and examples are in [`docs/API-DOCUMENTATION.md`](docs/API-DOCUMENTATION.md).
+
+Import both files from `postman/`:
+
+- `ExamSphere.postman_collection.json`
+- `ExamSphere Local.postman_environment.json`
+
+Select the **ExamSphere Local** environment and set its `demoPassword` current value to the password chosen during local setup. The collection captures access tokens and IDs from successful responses. It creates demo records in the configured database, so run it only against a local Development database. Follow the ordered workflow in [`docs/POSTMAN-TESTING.md`](docs/POSTMAN-TESTING.md).
 
 ## Database and migrations
 
-Entities: Users, Subjects, Questions, QuestionOptions, Examinations, ExamQuestions, ExamAssignments, ExamAttempts, StudentAnswers, ExamActivityLogs and ExamResults.
+The EF Core model includes:
 
-The repository includes the initial EF Core migration and `AddResultPublication` migration. The setup script applies all existing migrations. To apply the result-publication migration to an existing local database, run:
+- Users
+- Subjects
+- Questions and QuestionOptions
+- Examinations, ExamQuestions and ExamAssignments
+- ExamAttempts and StudentAnswers
+- ExamActivityLogs
+- ExamResults
+
+Migrations are stored in `backend/ExamSphere.Api/Migrations`. The application applies existing migrations at startup; the setup script also applies them during initial setup.
+
+To apply migrations manually from the repository root:
 
 ```powershell
 dotnet ef database update --project .\backend\ExamSphere.Api --startup-project .\backend\ExamSphere.Api
 ```
 
-For future entity changes, generate a new migration first with `dotnet ef migrations add MeaningfulMigrationName --project .\backend\ExamSphere.Api --startup-project .\backend\ExamSphere.Api`, then run `dotnet ef database update`.
+To add a future migration after changing an entity or EF mapping:
 
-Commit generated migration `.cs` files. Do not commit `bin`, `obj`, node_modules, local `.env` or secrets.
+```powershell
+dotnet ef migrations add MeaningfulMigrationName --project .\backend\ExamSphere.Api --startup-project .\backend\ExamSphere.Api
+```
 
-## Git checklist for RST DevSprint
+Commit the generated migration files. Do not commit `bin/`, `obj/`, `node_modules/`, local `.env` files or secrets.
 
-- Use your individual public GitHub repository named `RST_DevSprint_YourName`.
-- Add the organizer account `ricrbhopal` as a collaborator.
-- Make at least five meaningful commits during development.
-- Commit the generated EF Core migration and documentation.
-- Submit the repository URL, not a ZIP-only submission.
+## Security controls and limitations
 
-Suggested commit sequence:
-1. `Initialize ExamSphere React and ASP.NET Core applications`
-2. `Add PostgreSQL schema and EF Core migration`
-3. `Implement JWT authentication and role-based access`
-4. `Build question bank and examination scheduling`
-5. `Implement student attempts and answer persistence`
-6. `Add server-side evaluation and integrity event logging`
-7. `Document setup and verify API workflows`
+Implemented controls include password hashing with PBKDF2-SHA256 and random salts, JWT issuer/audience/signature/lifetime validation, active-account and current-role checks on authenticated requests, role/ownership authorization, per-IP login rate limiting, request-body limits, activity-event allow-listing/caps, protected result publication and centralized API error responses.
 
-## Known MVP boundaries to verify and extend
+Important limitations and production requirements:
 
-- Browser monitoring is best-effort; no claim of full anti-cheat protection is made.
-- This MVP uses one attempt per student per exam.
-- MCQ evaluation is automatic; subjective questions and manual grading are not implemented.
-- Result publication is implemented per examination. Results remain hidden from students until explicitly published by an Administrator or the owning Examiner.
-- API hardening includes per-IP login throttling, bounded request bodies, activity-event caps, production-only HSTS, development-only Swagger, secure password hashing, immediate JWT invalidation after deactivation/role changes, and protected administrator lifecycle rules.
-- Deployment still requires HTTPS/TLS at the hosting platform or reverse proxy, strong deployment-managed secrets, restricted network/database access, backups, log retention, dependency updates, monitoring and load/security testing. Access tokens are held in browser localStorage in this MVP; this remains exposed to any successful same-origin XSS, so do not add untrusted HTML rendering and consider an HttpOnly-cookie/BFF design for a production deployment.
+- Access tokens are stored in browser `localStorage` in this MVP. A successful same-origin XSS could expose them. A production design should consider an HttpOnly, Secure, SameSite cookie with a backend-for-frontend pattern.
+- Login rate limiting is in-memory and per source IP; it is not shared across multiple server instances and resets on restart.
+- MFA, email verification, password reset and refresh-token rotation are not implemented.
+- Configure HTTPS/TLS, production-managed secrets, exact allowed host and frontend origin, least-privilege database access, backups, monitoring and dependency updates before public deployment.
+- Browser activity monitoring is best-effort and must not be used as sole evidence of misconduct.
 
-## Troubleshooting
+See [`docs/SECURITY-REVIEW.md`](docs/SECURITY-REVIEW.md) for the security checklist and known limitations.
 
-- **Database connection refused:** confirm the PostgreSQL Windows service is running and port `5432` is listening.
-- **Login fails:** check the unique Development demo password chosen during setup and make sure the demo seeder ran against an empty database. Existing databases retain their existing account hashes. If the rate limit is reached, wait for the one-minute window to reset.
-- **CORS error:** verify the frontend URL matches `Frontend:Origin` in configuration (default `http://localhost:5173`).
-- **JWT key error:** rerun the setup script or set `Jwt:Key` in User Secrets.
-- **Migration error:** run `dotnet restore`, then rerun `dotnet ef database update`.
-- **Frontend API error:** verify backend is listening on `http://localhost:5194` and check `frontend/.env`.
+## Verification checklist
+
+Before demonstrating or submitting the project, verify these scenarios locally:
+
+- [ ] Backend builds with `dotnet build`.
+- [ ] Frontend production bundle builds with `npm run build`.
+- [ ] `/health` responds successfully and Swagger opens only in Development.
+- [ ] Administrator can create a user, subject, question and examination.
+- [ ] Examiner can manage only examinations they own and review their results/activity.
+- [ ] Student sees only assigned, published examinations.
+- [ ] Student cannot start before the start time or after the scheduled end.
+- [ ] Answers survive a browser refresh and an in-progress attempt can be resumed.
+- [ ] Server finalizes an expired attempt and generates one result.
+- [ ] Student cannot see an unpublished result; publication makes it visible.
+- [ ] Student cannot see correct-answer flags in the attempt response.
+- [ ] Anonymous and wrong-role API requests receive 401/403 as appropriate.
+- [ ] The Postman collection completes its positive and negative-path checks.
+
+## RST DevSprint submission checklist
+
+- [ ] Repository is public and named `RST_DevSprint_RayyanHamidi` (or the exact required participant-name format).
+- [ ] Add the organizer GitHub account `ricrbhopal` as a collaborator and send the invitation.
+- [ ] At least five meaningful commits exist in Git history.
+- [ ] Migration files, README, `docs/`, Postman collection and environment template are committed.
+- [ ] No real passwords, JWT keys, connection strings, access tokens or personal secrets are committed.
+- [ ] Submit the GitHub repository URL.
+
+## Documentation
+
+- [API documentation](docs/API-DOCUMENTATION.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [ER diagram and table notes](docs/ER-DIAGRAM.md)
+- [Local setup guide](docs/HOW-TO-RUN.md)
+- [Postman test guide](docs/POSTMAN-TESTING.md)
+- [Security review](docs/SECURITY-REVIEW.md)
+- [Backend environment example](docs/backend-env-example.env)
+- [Frontend environment example](docs/frontend-env-example.env)

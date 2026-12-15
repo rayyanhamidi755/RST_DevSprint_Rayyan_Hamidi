@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c0a3496b-648b-48ad-9e6e-5f6c8dc4f91a",
     "name": "ExamSphere API",
-    "description": "ExamSphere API verification collection. Run with the local API at http://localhost:5194. Workflow: login as Administrator, create/select subject and question, list students, create an exam, then login as Student to start/save/submit an attempt. Login as Examiner or Administrator to inspect results and publish or unpublish them. Collection variables are populated by successful responses. Set the collection variable demoPassword to the unique Development password chosen during setup before running login requests.",
+    "description": "End-to-end ExamSphere API smoke-test collection. Import the ExamSphere Local environment, set demoPassword to the unique Development password, start the API, then run the collection from top to bottom. Test scripts capture JWTs and IDs for dependent requests. Includes positive flows, CRUD, publication visibility, unauthorized/forbidden access, invalid input, schedule enforcement and idempotent submission checks. This is a smoke-test collection, not a load or penetration test. Includes Examiner dashboard and role-scope checks.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -78,6 +78,31 @@
       "key": "demoPassword",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "selectedOptionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "crudSubjectId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "crudSubjectCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resultExamId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mainSubjectCode",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -111,7 +136,8 @@
               "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
-          }
+          },
+          "response": []
         },
         {
           "name": "Current user",
@@ -124,7 +150,8 @@
               }
             ],
             "url": "{{baseUrl}}/auth/me"
-          }
+          },
+          "response": []
         }
       ]
     },
@@ -142,7 +169,33 @@
               }
             ],
             "url": "{{baseUrl}}/dashboard/overview"
-          }
+          },
+          "response": []
+        },
+        {
+          "name": "Administrator dashboard endpoint",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/overview"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Administrator overview endpoint is available', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List users (Administrator)",
@@ -155,7 +208,8 @@
               }
             ],
             "url": "{{baseUrl}}/admin/users"
-          }
+          },
+          "response": []
         },
         {
           "name": "List students for exam assignment",
@@ -180,7 +234,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "List subjects",
@@ -193,7 +248,8 @@
               }
             ],
             "url": "{{baseUrl}}/subjects"
-          }
+          },
+          "response": []
         },
         {
           "name": "Create subject",
@@ -211,7 +267,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Data Structures\",\n  \"code\": \"CS201\",\n  \"description\": \"Core data structures\"\n}"
+              "raw": "{\n  \"name\": \"Data Structures\",\n  \"code\": \"{{mainSubjectCode}}\",\n  \"description\": \"Core data structures\"\n}"
             },
             "url": "{{baseUrl}}/subjects"
           },
@@ -225,8 +281,19 @@
                   "if (pm.response.code === 201 || pm.response.code === 200) pm.collectionVariables.set('subjectId', pm.response.json().id);"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = 'CS' + Date.now().toString(36).toUpperCase();",
+                  "pm.collectionVariables.set('mainSubjectCode', code);"
+                ]
+              }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "List questions",
@@ -239,7 +306,8 @@
               }
             ],
             "url": "{{baseUrl}}/questions"
-          }
+          },
+          "response": []
         },
         {
           "name": "Create MCQ",
@@ -271,8 +339,26 @@
                   "if (pm.response.code === 201 || pm.response.code === 200) pm.collectionVariables.set('questionId', pm.response.json().id);"
                 ]
               }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([200, 201].includes(pm.response.code)) {",
+                  "  const question = pm.response.json();",
+                  "  const correctOption = (question.options || []).find(option => option.text === 'Queue');",
+                  "  if (correctOption) pm.collectionVariables.set('selectedOptionId', correctOption.id);",
+                  "  pm.test('Created MCQ has four options and one captured correct option', () => {",
+                  "    pm.expect(question.options).to.have.length(4);",
+                  "    pm.expect(correctOption).to.exist;",
+                  "  });",
+                  "}"
+                ]
+              }
             }
-          ]
+          ],
+          "response": []
         }
       ]
     },
@@ -290,7 +376,8 @@
               }
             ],
             "url": "{{baseUrl}}/exams"
-          }
+          },
+          "response": []
         },
         {
           "name": "Create examination",
@@ -335,7 +422,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Create future-scheduled examination (for outside-window test)",
@@ -380,6 +468,33 @@
                 ]
               }
             }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get created examination details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/exams/{{examId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created examination details returned', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('examId'));"
+                ]
+              }
+            }
           ]
         }
       ]
@@ -414,7 +529,42 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
+        },
+        {
+          "name": "Student exam details do not expose management IDs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/exams/{{examId}}",
+            "description": "Checks that the student-facing exam DTO omits question-bank and peer-assignment IDs."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Student exam details are returned', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const exam = pm.response.json();",
+                  "  pm.test('Management IDs and peer counts are omitted', () => {",
+                  "    pm.expect(exam.questionIds).to.eql([]);",
+                  "    pm.expect(exam.studentIds).to.eql([]);",
+                  "    pm.expect(exam.assignedStudentCount).to.eql(0);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
         },
         {
           "name": "Start attempt",
@@ -438,8 +588,23 @@
                   "if (pm.response.code === 200) pm.collectionVariables.set('attemptId', pm.response.json().id);"
                 ]
               }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const attempt = pm.response.json();",
+                  "  pm.test('Student attempt does not expose correct-answer flags', () => {",
+                  "    attempt.questions.forEach(question => question.options.forEach(option => pm.expect(option).not.to.have.property('isCorrect')));",
+                  "  });",
+                  "}"
+                ]
+              }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Get / restore attempt",
@@ -452,7 +617,8 @@
               }
             ],
             "url": "{{baseUrl}}/attempts/{{attemptId}}"
-          }
+          },
+          "response": []
         },
         {
           "name": "Save answer",
@@ -470,10 +636,11 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"selectedOptionId\": null\n}"
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"selectedOptionId\": \"{{selectedOptionId}}\"\n}"
             },
             "url": "{{baseUrl}}/attempts/{{attemptId}}/answers"
-          }
+          },
+          "response": []
         },
         {
           "name": "Record tab-hidden event",
@@ -494,7 +661,8 @@
               "raw": "{\n  \"eventType\": \"tab-hidden\",\n  \"details\": \"Postman test event\"\n}"
             },
             "url": "{{baseUrl}}/attempts/{{attemptId}}/events"
-          }
+          },
+          "response": []
         },
         {
           "name": "Submit attempt",
@@ -519,7 +687,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         }
       ]
     },
@@ -553,7 +722,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "My results",
@@ -566,7 +736,8 @@
               }
             ],
             "url": "{{baseUrl}}/results/my"
-          }
+          },
+          "response": []
         },
         {
           "name": "Activity events",
@@ -579,7 +750,150 @@
               }
             ],
             "url": "{{baseUrl}}/monitoring/events"
-          }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Examiner dashboard and authorization scope",
+      "description": "Verifies Examiner dashboard access and that the Administrator-only dashboard endpoint is forbidden.",
+      "item": [
+        {
+          "name": "Login as Examiner",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"examiner@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Examiner login succeeds', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('token', body.token); pm.collectionVariables.set('examinerId', body.user.id); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Examiner dashboard overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/dashboard/overview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Examiner dashboard is available', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.expect(pm.response.json()).to.have.property('totalExams');"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Examiner sees owned examinations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/exams"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Examiner examination list is available', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Examiner activity events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/monitoring/events"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Examiner monitoring events are available', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Examiner cannot access administrator-only overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/overview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Administrator-only overview rejects Examiner role', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": []
         }
       ]
     },
@@ -613,7 +927,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Unauthorized access (remove Authorization header)",
@@ -631,7 +946,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Invalid question input (only three options)",
@@ -663,7 +979,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Login as Student for negative-path tests",
@@ -692,7 +1009,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Start exam outside schedule (expected 400)",
@@ -726,7 +1044,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Submit finalized attempt (run twice; result must not duplicate)",
@@ -748,6 +1067,32 @@
                 "exec": [
                   "pm.test('Finalized submission is idempotent', () => pm.response.to.have.status(200));",
                   "if (pm.response.code === 200) { const body = pm.response.json(); pm.expect(body).to.have.property('attemptId'); pm.expect(body).not.to.have.property('score'); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Student cannot access administrator users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/users"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Student role is forbidden from administrator API', () => pm.response.to.have.status(403));"
                 ]
               }
             }
@@ -785,7 +1130,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "List assigned students",
@@ -810,7 +1156,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Create user",
@@ -829,7 +1176,7 @@
             "url": "{{baseUrl}}/admin/users",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Postman Demo Student\",\n  \"email\": \"{{$randomEmail}}\",\n  \"password\": \"PostmanDemo@123\",\n  \"role\": \"Student\"\n}"
+              "raw": "{\n  \"fullName\": \"Postman Demo Student\",\n  \"email\": \"{{$randomEmail}}\",\n  \"password\": \"{{demoPassword}}\",\n  \"role\": \"Student\"\n}"
             }
           },
           "event": [
@@ -843,7 +1190,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Update user",
@@ -875,7 +1223,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Deactivate user",
@@ -904,6 +1253,125 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('User deactivated', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Subject management CRUD",
+      "description": "Creates, updates and deactivates a throwaway subject. It does not alter the subject used by the main exam flow.",
+      "item": [
+        {
+          "name": "Create temporary subject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/subjects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Temporary Postman Subject\",\n  \"code\": \"{{crudSubjectCode}}\",\n  \"description\": \"Temporary subject used by the Postman CRUD test.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const code = 'PT' + Date.now().toString(36).toUpperCase();",
+                  "pm.collectionVariables.set('crudSubjectCode', code);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Temporary subject created', () => pm.expect(pm.response.code).to.be.oneOf([201, 200]));",
+                  "if ([200,201].includes(pm.response.code)) pm.collectionVariables.set('crudSubjectId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update temporary subject",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/subjects/{{crudSubjectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Temporary Postman Subject\",\n  \"code\": \"{{crudSubjectCode}}\",\n  \"description\": \"Updated during the Postman CRUD workflow.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Temporary subject updated', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate temporary subject",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subjects/{{crudSubjectId}}/deactivate"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Temporary subject deactivated', () => pm.response.to.have.status(204));"
                 ]
               }
             }
@@ -945,7 +1413,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Update standalone MCQ",
@@ -977,7 +1446,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Delete standalone MCQ",
@@ -1001,7 +1471,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         }
       ]
     },
@@ -1038,7 +1509,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Assign students",
@@ -1070,7 +1542,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Publish examination",
@@ -1102,7 +1575,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Unpublish examination",
@@ -1134,7 +1608,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         },
         {
           "name": "Delete examination (draft with no attempts only)",
@@ -1159,7 +1634,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "response": []
         }
       ]
     },
@@ -1167,7 +1643,7 @@
       "name": "Result publication workflow",
       "item": [
         {
-          "name": "Login as Administrator for result publication",
+          "name": "Login as Student before publication",
           "request": {
             "method": "POST",
             "header": [
@@ -1176,106 +1652,25 @@
                 "value": "application/json"
               }
             ],
+            "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
+              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
+          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Administrator login succeeds', () => pm.response.to.have.status(200));",
-                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('token', body.token); pm.collectionVariables.set('adminId', body.user.id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "List results for one examination (Examiner or Administrator)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
-            "url": "{{baseUrl}}/results/exam/{{examId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Exam results list returned', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Publish all evaluated results for an examination",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/results/exam/{{examId}}/publication",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"isPublished\": true\n}"
-            }
-          },
-          "description": "Use an Administrator or the Examiner who owns this examination. Requires at least one evaluated attempt.",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Exam results published', () => pm.response.to.have.status(200));",
-                  "if (pm.response.code === 200) pm.expect(pm.response.json().isPublished).to.eql(true);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Login as Student to verify visibility",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Login as Student to verify visibility succeeds', () => pm.response.to.have.status(200));",
+                  "pm.test('Student login before publication succeeds', () => pm.response.to.have.status(200));",
                   "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('token', body.token); pm.collectionVariables.set('studentId', body.user.id); }"
                 ]
               }
@@ -1283,7 +1678,7 @@
           ]
         },
         {
-          "name": "Student result list (only published results)",
+          "name": "Student cannot see unpublished result",
           "request": {
             "method": "GET",
             "header": [
@@ -1294,22 +1689,22 @@
             ],
             "url": "{{baseUrl}}/results/my"
           },
-          "description": "Login as Student before running this request. Unpublished scores must never appear in the response.",
+          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Student receives published results only', () => pm.response.to.have.status(200));",
-                  "if (pm.response.code === 200) pm.response.json().forEach(x => pm.expect(x.isPublished).to.eql(true));"
+                  "pm.test('Student result endpoint returns 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Unpublished exam score is hidden', () => pm.expect(pm.response.json().some(x => x.examId === pm.collectionVariables.get('examId'))).to.eql(false));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Login as Administrator to unpublish (optional)",
+          "name": "Login as Administrator for result publication",
           "request": {
             "method": "POST",
             "header": [
@@ -1318,12 +1713,18 @@
                 "value": "application/json"
               }
             ],
+            "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
-            },
-            "url": "{{baseUrl}}/auth/login"
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
+          "response": [],
           "event": [
             {
               "listen": "test",
@@ -1338,7 +1739,33 @@
           ]
         },
         {
-          "name": "Unpublish all results for an examination",
+          "name": "List results for one examination",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/results/exam/{{examId}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Exam results list returned', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const target = pm.response.json().find(x => x.examId === pm.collectionVariables.get('examId')); pm.test('Generated result exists and is unpublished', () => { pm.expect(target).to.exist; pm.expect(target.isPublished).to.eql(false); }); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish all evaluated results",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1354,9 +1781,150 @@
             "url": "{{baseUrl}}/results/exam/{{examId}}/publication",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"isPublished\": false\n}"
+              "raw": "{\n  \"isPublished\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Exam results published', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { pm.expect(pm.response.json().isPublished).to.eql(true); pm.expect(pm.response.json().updatedResults).to.be.above(0); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Student to verify published result",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Student login after publication succeeds', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('token', body.token); pm.collectionVariables.set('studentId', body.user.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student can now see published result",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/results/my"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Student receives published results', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const target = pm.response.json().find(x => x.examId === pm.collectionVariables.get('examId')); pm.test('Published result is visible', () => { pm.expect(target).to.exist; pm.expect(target.isPublished).to.eql(true); }); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Administrator to unpublish",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Administrator login succeeds', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('token', body.token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unpublish all results",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/results/exam/{{examId}}/publication",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isPublished\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
           "event": [
             {
               "listen": "test",
@@ -1365,6 +1933,66 @@
                 "exec": [
                   "pm.test('Exam results unpublished', () => pm.response.to.have.status(200));",
                   "if (pm.response.code === 200) pm.expect(pm.response.json().isPublished).to.eql(false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Student to verify hidden result",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Student login after unpublication succeeds', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('token', body.token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student result hidden again after unpublication",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/results/my"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Student cannot see unpublished score after unpublication', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().some(x => x.examId === pm.collectionVariables.get('examId'))).to.eql(false); });"
                 ]
               }
             }
