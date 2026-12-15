@@ -105,6 +105,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Score).HasPrecision(8, 2);
             e.Property(x => x.TotalMarks).HasPrecision(8, 2);
             e.Property(x => x.Percentage).HasPrecision(6, 2);
+            e.Property(x => x.IsPublished).HasDefaultValue(false);
             e.HasOne(x => x.ExamAttempt).WithOne(x => x.Result).HasForeignKey<ExamResult>(x => x.ExamAttemptId).OnDelete(DeleteBehavior.Cascade);
         });
     }

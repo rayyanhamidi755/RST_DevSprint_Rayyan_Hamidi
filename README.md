@@ -27,12 +27,14 @@ ExamSphere is a role-based examination platform for administrators, examiners an
 - Create, review, update and delete MCQ questions (questions already linked to an exam are protected from edits/deletion).
 - Create exams and assign students.
 - Review results and activity events.
+- Publish or unpublish evaluated results for each examination.
 
 ### Examiner
 - Sign in with JWT.
 - Manage a question bank.
 - Create examinations, choose questions, schedule windows and assign students.
 - Review results and browser-activity signals for examinations they created.
+- Publish or unpublish results for examinations they own.
 
 ### Student
 - View assigned, published examinations.
@@ -40,7 +42,7 @@ ExamSphere is a role-based examination platform for administrators, examiners an
 - Resume an in-progress attempt after refresh.
 - Save answers to PostgreSQL as they are selected.
 - Submit manually or be finalized after the server deadline.
-- View evaluated results.
+- View published results only; unpublished scores remain hidden until an Administrator or the owning Examiner releases them.
 
 ### Integrity and evaluation
 - Correct MCQ answers are kept out of student-facing question responses.
@@ -48,6 +50,7 @@ ExamSphere is a role-based examination platform for administrators, examiners an
 - Backend computes each attempt deadline as the earlier of the student's duration deadline and scheduled exam end.
 - A background service finalizes expired attempts every ten seconds; answer writes also check the server deadline.
 - MCQ marking is calculated on the server. Unanswered questions receive zero marks.
+- Results are generated as unpublished. Only an Administrator or the Examiner who owns the examination can publish/unpublish the results. Student APIs and submission receipts do not expose unpublished scores.
 - Tab-hidden, window-blur, fullscreen-exit, copy, paste and context-menu events can be logged.
 - Activity events are review signals only. Browser APIs cannot guarantee prevention or detection of all cheating.
 
@@ -130,6 +133,7 @@ dotnet user-secrets set "Jwt:Key" "YOUR_RANDOM_SECRET_AT_LEAST_32_BYTES" --proje
 | GET/POST | `/api/questions` | Administrator, Examiner | List/create MCQs |
 | PUT/DELETE | `/api/questions/{id}` | Administrator, Examiner | Update/delete unused questions |
 | GET/POST | `/api/exams` | Authenticated / Administrator, Examiner | List/create exams |
+| PUT/DELETE | `/api/exams/{id}` | Administrator, owning Examiner | Update an exam / delete an eligible draft without attempts |
 | PATCH | `/api/exams/{id}/publish` | Administrator, owning Examiner | Publish/unpublish an exam |
 | POST | `/api/exams/{id}/assign` | Administrator, owning Examiner | Assign students |
 | POST | `/api/attempts/exams/{examId}/start` | Student | Start or resume attempt |
@@ -138,7 +142,8 @@ dotnet user-secrets set "Jwt:Key" "YOUR_RANDOM_SECRET_AT_LEAST_32_BYTES" --proje
 | POST | `/api/attempts/{attemptId}/submit` | Owning Student | Finalize attempt |
 | POST | `/api/attempts/{attemptId}/events` | Owning Student | Record browser event |
 | GET | `/api/results/my` | Authenticated | Own/authorized results |
-| GET | `/api/results/exam/{examId}` | Administrator, owning Examiner | Exam results |
+| GET | `/api/results/exam/{examId}` | Administrator, owning Examiner | Exam results including hidden results |
+| PATCH | `/api/results/exam/{examId}/publication` | Administrator, owning Examiner | Publish/unpublish all evaluated results for an exam |
 | GET | `/api/monitoring/events` | Administrator, Examiner | Activity signals |
 
 Protected endpoints require `Authorization: Bearer <token>`.
@@ -147,12 +152,13 @@ Protected endpoints require `Authorization: Bearer <token>`.
 
 Entities: Users, Subjects, Questions, QuestionOptions, Examinations, ExamQuestions, ExamAssignments, ExamAttempts, StudentAnswers, ExamActivityLogs and ExamResults.
 
-The setup script generates and applies an EF Core migration. If you change the entity model later:
+The repository includes the initial EF Core migration and `AddResultPublication` migration. The setup script applies all existing migrations. To apply the result-publication migration to an existing local database, run:
 
 ```powershell
-dotnet ef migrations add MeaningfulMigrationName --project .\backend\ExamSphere.Api --startup-project .\backend\ExamSphere.Api
 dotnet ef database update --project .\backend\ExamSphere.Api --startup-project .\backend\ExamSphere.Api
 ```
+
+For future entity changes, generate a new migration first with `dotnet ef migrations add MeaningfulMigrationName --project .\backend\ExamSphere.Api --startup-project .\backend\ExamSphere.Api`, then run `dotnet ef database update`.
 
 Commit generated migration `.cs` files. Do not commit `bin`, `obj`, node_modules, local `.env` or secrets.
 
@@ -178,8 +184,7 @@ Suggested commit sequence:
 - Browser monitoring is best-effort; no claim of full anti-cheat protection is made.
 - This MVP uses one attempt per student per exam.
 - MCQ evaluation is automatic; subjective questions and manual grading are not implemented.
-- A dedicated examiner-controlled result publication workflow is not implemented; evaluated results are immediately visible according to role.
-- Result visibility is immediate after evaluation; a separate examiner-controlled result publication workflow is not implemented.
+- Result publication is implemented per examination. Results remain hidden from students until explicitly published by an Administrator or the owning Examiner.
 - Production hardening such as refresh-token rotation, rate limiting, audit retention, deployment secrets, email verification and load testing remains future work.
 
 ## Troubleshooting

@@ -46,5 +46,5 @@ public sealed class EvaluationService(AppDbContext db)
 
     public static ResultDto Map(ExamResult x, string examTitle, string studentName) => new(
         x.Id, x.ExamId, examTitle, x.StudentId, studentName, x.Score, x.TotalMarks,
-        x.Percentage, x.Passed, x.GeneratedAtUtc);
+        x.Percentage, x.Passed, x.IsPublished, x.GeneratedAtUtc);
 }

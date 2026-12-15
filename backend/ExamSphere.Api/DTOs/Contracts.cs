@@ -56,9 +56,30 @@ public record AttemptDto(Guid Id, Guid ExamId, string ExamTitle, DateTime Starte
 public record SaveAnswerRequest(Guid QuestionId, Guid? SelectedOptionId);
 public record ActivityEventRequest([Required] string EventType, [MaxLength(300)] string? Details);
 public record ResultDto(Guid Id, Guid ExamId, string ExamTitle, Guid StudentId, string StudentName, decimal Score,
-    decimal TotalMarks, decimal Percentage, bool Passed, DateTime GeneratedAtUtc);
-public record OverviewDto(int TotalStudents, int TotalExaminers, int TotalExams, int ActiveExams, int CompletedExams,
-    int TotalAttempts, int FlaggedEvents, int TotalResults, decimal AverageScore);
+    decimal TotalMarks, decimal Percentage, bool Passed, bool IsPublished, DateTime GeneratedAtUtc);
+public record PublishExamResultsRequest(bool IsPublished);
+public record ResultPublicationResponseDto(Guid ExamId, bool IsPublished, int UpdatedResults);
+public record SubmissionReceiptDto(Guid AttemptId, string Status, string Message);
+public record ExamParticipationDto(Guid ExamId, string ExamTitle, int AssignedStudents, int AttemptedStudents, int CompletedAttempts);
+public record OverviewDto(
+    int TotalStudents,
+    int TotalExaminers,
+    int TotalExams,
+    int UpcomingExams,
+    int ActiveExams,
+    int CompletedExams,
+    int TotalAttempts,
+    int FlaggedEvents,
+    int TotalResults,
+    int PassedResults,
+    int FailedResults,
+    decimal AverageScore,
+    int TabSwitchEvents,
+    int WindowBlurEvents,
+    int FullscreenExitEvents,
+    int CopyPasteEvents,
+    IReadOnlyList<ExamParticipationDto> ParticipationByExam,
+    IReadOnlyList<ActivityDto> RecentActivity);
 public record ActivityDto(Guid Id, Guid AttemptId, Guid StudentId, string StudentName, string ExamTitle, string EventType, string? Details, DateTime OccurredAtUtc);
 public record CreateExamResultDto(Guid AttemptId, string Status, ResultDto? Result);
 public record UpdateExamRequest(

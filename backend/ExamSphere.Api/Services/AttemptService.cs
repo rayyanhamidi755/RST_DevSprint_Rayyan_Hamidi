@@ -245,7 +245,7 @@ public sealed class AttemptService(AppDbContext db, EvaluationService evaluator)
         await db.SaveChangesAsync();
     }
 
-    public async Task<ResultDto?> SubmitAsync(
+    public async Task<SubmissionReceiptDto> SubmitAsync(
         Guid attemptId,
         Guid studentId)
     {
@@ -257,30 +257,19 @@ public sealed class AttemptService(AppDbContext db, EvaluationService evaluator)
 
         if (attempt.Status != AttemptStatuses.InProgress)
         {
-            return await db.ExamResults
-                .Include(x => x.ExamAttempt)
-                    .ThenInclude(x => x!.Exam)
-                .Include(x => x.ExamAttempt)
-                    .ThenInclude(x => x!.Student)
-                .Where(x => x.ExamAttemptId == attemptId)
-                .Select(x => new ResultDto(
-                    x.Id,
-                    x.ExamId,
-                    x.ExamAttempt!.Exam!.Title,
-                    x.StudentId,
-                    x.ExamAttempt.Student!.FullName,
-                    x.Score,
-                    x.TotalMarks,
-                    x.Percentage,
-                    x.Passed,
-                    x.GeneratedAtUtc
-                ))
-                .SingleOrDefaultAsync();
+            return new SubmissionReceiptDto(
+                attempt.Id,
+                attempt.Status,
+                "This attempt has already been finalized. Your result will appear here after the examiner publishes it.");
         }
 
         var automatic = DateTime.UtcNow >= attempt.DeadlineAtUtc;
+        await evaluator.FinalizeAsync(attemptId, automatic);
 
-        return await evaluator.FinalizeAsync(attemptId, automatic);
+        return new SubmissionReceiptDto(
+            attempt.Id,
+            automatic ? AttemptStatuses.AutoSubmitted : AttemptStatuses.Submitted,
+            "Your submission has been recorded. Your result will appear here after the examiner publishes it.");
     }
 
     public async Task RecordEventAsync(

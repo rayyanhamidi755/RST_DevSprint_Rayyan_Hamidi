@@ -148,5 +148,6 @@ public class ExamResult
     public decimal TotalMarks { get; set; }
     public decimal Percentage { get; set; }
     public bool Passed { get; set; }
+    public bool IsPublished { get; set; } = false;
     public DateTime GeneratedAtUtc { get; set; } = DateTime.UtcNow;
 }

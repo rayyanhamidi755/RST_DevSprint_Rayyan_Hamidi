@@ -26,7 +26,6 @@ export default function App() {
   const [page, setPage] = useState(session?.role === 'Student' ? 'exams' : 'overview')
   const [toast, setToast] = useState('')
   const [activeExam, setActiveExam] = useState(null)
-  const [completedResult, setCompletedResult] = useState(null)
   const [loadingSession, setLoadingSession] = useState(Boolean(localStorage.getItem('examsphere.token')))
 
   const notify = useCallback((message) => {
@@ -61,12 +60,11 @@ export default function App() {
     localStorage.removeItem('examsphere.user')
     setSession(null)
     setActiveExam(null)
-    setCompletedResult(null)
   }
 
   if (loadingSession) return <div className="boot-screen"><div className="brand-mark large">E</div><p>Restoring your workspace…</p></div>
   if (!session) return <LoginPage onLogin={handleLogin} />
-  if (activeExam) return <ExamWorkspace exam={activeExam} onExit={() => { setActiveExam(null); setPage('exams') }} onComplete={(result) => { setCompletedResult(result); setActiveExam(null); setPage('results'); notify('Examination submitted successfully.') }} notify={notify} />
+  if (activeExam) return <ExamWorkspace exam={activeExam} onExit={() => { setActiveExam(null); setPage('exams') }} onComplete={() => { setActiveExam(null); setPage('results'); notify('Submission received. Your result will appear after the examiner publishes it.') }} notify={notify} />
 
   const navItems = NAV[session.role] || []
   const title = navItems.find(x => x[0] === page)?.[1] || 'Workspace'
@@ -77,7 +75,7 @@ export default function App() {
         <div className="brand-lockup"><div className="brand-mark">E</div><div><div className="brand-name">ExamSphere</div><div className="brand-subtitle">ASSESSMENT PLATFORM</div></div></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav">
-          {navItems.map(([id, label, icon]) => <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => { setPage(id); setCompletedResult(null) }}><Glyph>{icon}</Glyph><span>{label}</span>{id === 'activity' && <i className="nav-dot" />}</button>)}
+          {navItems.map(([id, label, icon]) => <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => { setPage(id) }}><Glyph>{icon}</Glyph><span>{label}</span>{id === 'activity' && <i className="nav-dot" />}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="security-card"><div className="security-icon">✦</div><div><strong>Exam integrity</strong><p>Sessions are monitored using browser activity signals.</p></div></div>
@@ -93,7 +91,7 @@ export default function App() {
           {page === 'questions' && session.role !== 'Student' && <QuestionsPage notify={notify} />}
           {page === 'exams' && session.role === 'Student' && <StudentExamsPage onStart={setActiveExam} notify={notify} />}
           {page === 'exams' && session.role !== 'Student' && <ExamsPage session={session} notify={notify} />}
-          {page === 'results' && <ResultsPage role={session.role} completedResult={completedResult} />}
+          {page === 'results' && <ResultsPage role={session.role} />}
           {page === 'activity' && session.role !== 'Student' && <ActivityPage />}
         </div>
         <footer className="app-footer"><span>ExamSphere <b>·</b> Secure assessment workspace</span><span>All examination timestamps are enforced by the server in UTC.</span></footer>
@@ -130,20 +128,101 @@ function LoginPage({ onLogin }) {
 function OverviewPage({ role, notify }) {
   const [stats, setStats] = useState(null)
   const [error, setError] = useState('')
-  useEffect(() => { api('/dashboard/overview').then(setStats).catch(err => setError(err.message)) }, [])
+  useEffect(() => {
+    api('/dashboard/overview')
+      .then(setStats)
+      .catch(err => setError(err.message))
+  }, [])
+
   if (error) return <ErrorPanel message={error} />
   if (!stats) return <Loading />
+
   const metrics = [
-    ['Students', stats.totalStudents, '♙', 'Registered learners'],
+    ['Students', stats.totalStudents, '♙', 'Registered / assigned learners'],
+    ['Examiners', stats.totalExaminers, '♧', 'Active examiner accounts'],
     ['Examinations', stats.totalExams, '▣', 'Across your workspace'],
+    ['Upcoming', stats.upcomingExams, '◷', 'Scheduled to start'],
     ['Active now', stats.activeExams, '◉', 'Within scheduled window'],
     ['Completed', stats.completedExams, '✓', 'Past scheduled end'],
   ]
+
   return <>
-    <div className="welcome-row"><div><div className="eyebrow">LIVE OVERVIEW</div><h2>{role === 'Administrator' ? 'Your institution at a glance' : 'Your examination activity'}</h2><p>Monitor activity and keep every assessment moving smoothly.</p></div><div className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: '2-digit', month: 'long' }).format(new Date())}</div></div>
-    <div className="stats-grid">{metrics.map(([label, value, icon, caption], index) => <div className={`stat-card stat-${index}`} key={label}><div className="stat-top"><span>{label}</span><span className="stat-icon">{icon}</span></div><div className="stat-value">{value ?? 0}</div><div className="stat-caption">{caption}</div></div>)}</div>
-    <div className="overview-grid"><div className="panel"><div className="panel-heading"><div><div className="eyebrow">PERFORMANCE</div><h3>Assessment snapshot</h3></div><span className="soft-badge">All time</span></div><div className="snapshot-number">{stats.totalAttempts ?? 0}<span> attempts recorded</span></div><div className="snapshot-track"><div style={{ width: `${stats.totalAttempts ? Math.min(100, stats.totalResults / stats.totalAttempts * 100) : 0}%` }} /></div><div className="snapshot-foot"><span>{stats.totalResults ?? 0} evaluated results</span><span>{stats.totalAttempts ? Math.round(stats.totalResults / stats.totalAttempts * 100) : 0}% evaluated</span></div><div className="mini-stats"><div><strong>{stats.flaggedEvents ?? 0}</strong><span>Activity signals</span></div><div><strong>{Number(stats.averageScore || 0).toFixed(1)}%</strong><span>Average score</span></div><div><strong>{stats.totalExaminers ?? 0}</strong><span>Examiners</span></div></div></div>
-      <div className="panel insight-panel"><div className="insight-orbit">✦</div><div className="eyebrow">EXAM INTEGRITY</div><h3>Clarity for every attempt.</h3><p>Browser activity is recorded as review signals. Use the integrity monitor to inspect an attempt's timeline—events are not automatic proof of misconduct.</p><button className="text-button" onClick={() => notify('Open the Integrity monitor from the left navigation.')}>How monitoring works <span>↗</span></button></div></div>
+    <div className="welcome-row">
+      <div>
+        <div className="eyebrow">LIVE OVERVIEW</div>
+        <h2>{role === 'Administrator' ? 'Your institution at a glance' : 'Your examination activity'}</h2>
+        <p>Monitor participation, outcomes and examination integrity.</p>
+      </div>
+      <div className="date-chip">◷ &nbsp; {new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: '2-digit', month: 'long' }).format(new Date())}</div>
+    </div>
+
+    <div className="stats-grid dashboard-stats">
+      {metrics.map(([label, value, icon, caption], index) => (
+        <div className={`stat-card stat-${index % 4}`} key={label}>
+          <div className="stat-top"><span>{label}</span><span className="stat-icon">{icon}</span></div>
+          <div className="stat-value">{value ?? 0}</div>
+          <div className="stat-caption">{caption}</div>
+        </div>
+      ))}
+    </div>
+
+    <div className="overview-grid dashboard-block">
+      <div className="panel">
+        <div className="panel-heading">
+          <div><div className="eyebrow">PERFORMANCE</div><h3>Assessment snapshot</h3></div>
+          <span className="soft-badge">All time</span>
+        </div>
+        <div className="snapshot-number">{stats.totalAttempts ?? 0}<span> attempts recorded</span></div>
+        <div className="snapshot-track"><div style={{ width: `${stats.totalAttempts ? Math.min(100, stats.totalResults / stats.totalAttempts * 100) : 0}%` }} /></div>
+        <div className="snapshot-foot">
+          <span>{stats.totalResults ?? 0} evaluated results</span>
+          <span>{stats.totalAttempts ? Math.round(stats.totalResults / stats.totalAttempts * 100) : 0}% evaluated</span>
+        </div>
+        <div className="mini-stats dashboard-outcomes">
+          <div><strong>{stats.passedResults ?? 0}</strong><span>Passed</span></div>
+          <div><strong>{stats.failedResults ?? 0}</strong><span>Not passed</span></div>
+          <div><strong>{Number(stats.averageScore || 0).toFixed(1)}%</strong><span>Average score</span></div>
+        </div>
+      </div>
+      <div className="panel insight-panel">
+        <div className="insight-orbit">✦</div>
+        <div className="eyebrow">EXAM INTEGRITY</div>
+        <h3>Clarity for every attempt.</h3>
+        <p>Browser activity is recorded as review signals. Inspect the student-wise activity timeline; events are not automatic proof of misconduct.</p>
+        <button className="text-button" onClick={() => notify('Open the Integrity monitor from the left navigation.')}>How monitoring works <span>↗</span></button>
+      </div>
+    </div>
+
+    <section className="panel dashboard-block">
+      <div className="panel-heading"><div><div className="eyebrow">EXAM INTEGRITY</div><h3>Recorded activity signals</h3><p>Counts for examinations in your management scope.</p></div><span className="soft-badge">{stats.flaggedEvents ?? 0} total signals</span></div>
+      <div className="activity-summary dashboard-activity-summary">
+        {[
+          ['Tab switches', stats.tabSwitchEvents],
+          ['Window focus losses', stats.windowBlurEvents],
+          ['Fullscreen exits', stats.fullscreenExitEvents],
+          ['Copy / paste / context menu', stats.copyPasteEvents],
+        ].map(([label, value]) => <div className="activity-metric" key={label}><span>{label}</span><strong>{value ?? 0}</strong></div>)}
+      </div>
+    </section>
+
+    <section className="panel table-panel dashboard-block">
+      <div className="panel-heading"><div><div className="eyebrow">PARTICIPATION</div><h3>Examination-wise participation</h3><p>Assigned students compared with students who have started an attempt.</p></div></div>
+      <div className="table-wrap"><table><thead><tr><th>Examination</th><th>Assigned students</th><th>Attempted students</th><th>Completed attempts</th></tr></thead><tbody>
+        {(stats.participationByExam || []).map(exam => <tr key={exam.examId}><td><strong>{exam.examTitle}</strong></td><td>{exam.assignedStudents}</td><td>{exam.attemptedStudents}</td><td>{exam.completedAttempts}</td></tr>)}
+      </tbody></table>{!(stats.participationByExam || []).length && <EmptyState title="No examinations yet" text="Create an examination to see student participation here." />}</div>
+    </section>
+
+    <section className="panel dashboard-block">
+      <div className="panel-heading"><div><div className="eyebrow">RECENT ACTIVITY</div><h3>Student activity log</h3><p>Recent events across examinations you can access.</p></div><button className="text-button" onClick={() => notify('Use the Integrity monitor page to inspect the full activity log.')}>View full log ↗</button></div>
+      <div className="timeline-list">
+        {(stats.recentActivity || []).map(event => <div className="timeline-row" key={event.id}>
+          <div className="timeline-marker">◉</div>
+          <div className="timeline-main"><strong>{event.studentName}</strong><span>{event.eventType.replaceAll('-', ' ')} · {event.examTitle}</span><small>{event.details || 'No additional details'}</small></div>
+          <time>{dateLabel(event.occurredAtUtc)}</time>
+        </div>)}
+        {!(stats.recentActivity || []).length && <EmptyState title="No activity signals" text="Student browser activity will appear here during examination attempts." />}
+      </div>
+    </section>
   </>
 }
 
@@ -977,11 +1056,106 @@ function ExamWorkspace({ exam, onExit, onComplete, notify }) {
     </div>
 }
 
-function ResultsPage({ role, completedResult }) {
-  const [results, setResults] = useState([]); const [error, setError] = useState(''); const [loading, setLoading] = useState(true)
-  useEffect(() => { api('/results/my').then(setResults).catch(err => setError(err.message)).finally(() => setLoading(false)) }, [])
-  const items = completedResult && !results.some(x => x.id === completedResult.id) ? [completedResult, ...results] : results
-  return <><PageIntro eyebrow="PERFORMANCE & OUTCOMES" title={role === 'Student' ? 'Your results' : 'Examination results'} description={role === 'Student' ? 'Review scores from examinations with published results.' : 'Review evaluated attempts and pass rates across your examinations.'} />{completedResult && <div className={`result-highlight ${completedResult.passed ? 'passed' : 'needs-work'}`}><div className="result-medal">{completedResult.passed ? '✓' : '!'}</div><div><div className="eyebrow">LATEST ATTEMPT · {completedResult.passed ? 'PASSED' : 'NOT PASSED'}</div><h3>{completedResult.examTitle}</h3><p>You scored <b>{completedResult.score}/{completedResult.totalMarks}</b> ({completedResult.percentage}%).</p></div><div className="result-highlight-score">{completedResult.percentage}%</div></div>}{error && <ErrorPanel message={error} />}{loading ? <Loading /> : <section className="panel table-panel"><div className="panel-heading"><div><h3>Published results</h3><p>{items.length} evaluated attempts</p></div></div><div className="table-wrap"><table><thead><tr><th>Examination</th>{role !== 'Student' && <th>Student</th>}<th>Score</th><th>Percentage</th><th>Outcome</th><th>Date</th></tr></thead><tbody>{items.map(result => <tr key={result.id}><td><strong>{result.examTitle}</strong></td>{role !== 'Student' && <td>{result.studentName}</td>}<td>{result.score} / {result.totalMarks}</td><td><strong>{result.percentage}%</strong></td><td><span className={`result-pill ${result.passed ? 'pass' : 'fail'}`}>{result.passed ? 'Passed' : 'Not passed'}</span></td><td>{dateLabel(result.generatedAtUtc, false)}</td></tr>)}</tbody></table>{!items.length && <EmptyState title="No results published" text="Evaluated examination results will appear here." />}</div></section>}</>
+function ResultsPage({ role }) {
+  const [results, setResults] = useState([])
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [busyExamId, setBusyExamId] = useState('')
+
+  const loadResults = useCallback(async () => {
+    setError('')
+    const rows = await api('/results/my')
+    setResults(rows)
+  }, [])
+
+  useEffect(() => {
+    loadResults().catch(err => setError(err.message)).finally(() => setLoading(false))
+  }, [loadResults])
+
+  const examGroups = useMemo(() => {
+    const groups = new Map()
+    for (const result of results) {
+      if (!groups.has(result.examId)) {
+        groups.set(result.examId, {
+          examId: result.examId,
+          examTitle: result.examTitle,
+          results: [],
+        })
+      }
+      groups.get(result.examId).results.push(result)
+    }
+    return [...groups.values()].map(group => {
+      const publishedCount = group.results.filter(result => result.isPublished).length
+      return {
+        ...group,
+        isPublished: publishedCount === group.results.length,
+        publicationLabel: publishedCount === 0
+          ? 'Hidden from students'
+          : publishedCount === group.results.length
+            ? 'Published'
+            : 'Partially published',
+      }
+    })
+  }, [results])
+
+  async function togglePublication(group) {
+    const nextState = !group.isPublished
+    setBusyExamId(group.examId)
+    setError('')
+    try {
+      await patch(`/results/exam/${group.examId}/publication`, { isPublished: nextState })
+      await loadResults()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusyExamId('')
+    }
+  }
+
+  const isStudent = role === 'Student'
+  return <>
+    <PageIntro
+      eyebrow="PERFORMANCE & OUTCOMES"
+      title={isStudent ? 'Your results' : 'Examination results'}
+      description={isStudent
+        ? 'Published scores from examinations you have completed.'
+        : 'Review evaluated attempts and control when students can see their results.'}
+    />
+    {error && <ErrorPanel message={error} />}
+    {loading ? <Loading /> : <>
+      {!isStudent && examGroups.length > 0 && <section className="panel result-publication-panel">
+        <div className="panel-heading"><div><h3>Result publication</h3><p>Publishing makes every evaluated result for that examination visible to its students.</p></div></div>
+        <div className="result-publication-list">
+          {examGroups.map(group => <div className="result-publication-row" key={group.examId}>
+            <div><strong>{group.examTitle}</strong><span>{group.results.length} evaluated {group.results.length === 1 ? 'result' : 'results'} · {group.publicationLabel}</span></div>
+            <button className={`button ${group.isPublished ? 'button-secondary' : 'button-primary'}`} onClick={() => togglePublication(group)} disabled={busyExamId === group.examId}>
+              {busyExamId === group.examId ? 'Saving…' : group.isPublished ? 'Unpublish results' : 'Publish results'}
+            </button>
+          </div>)}
+        </div>
+      </section>}
+
+      <section className="panel table-panel">
+        <div className="panel-heading"><div><h3>{isStudent ? 'Published results' : 'Evaluated attempts'}</h3><p>{results.length} {isStudent ? 'published' : 'total'} results</p></div></div>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Examination</th>{!isStudent && <th>Student</th>}<th>Score</th><th>Percentage</th><th>Outcome</th>{!isStudent && <th>Publication</th>}<th>Date</th></tr></thead>
+          <tbody>{results.map(result => <tr key={result.id}>
+            <td><strong>{result.examTitle}</strong></td>
+            {!isStudent && <td>{result.studentName}</td>}
+            <td>{result.score} / {result.totalMarks}</td>
+            <td><strong>{result.percentage}%</strong></td>
+            <td><span className={`result-pill ${result.passed ? 'pass' : 'fail'}`}>{result.passed ? 'Passed' : 'Not passed'}</span></td>
+            {!isStudent && <td><span className={`status-pill ${result.isPublished ? 'active' : 'inactive'}`}>{result.isPublished ? 'Published' : 'Hidden'}</span></td>}
+            <td>{dateLabel(result.generatedAtUtc, false)}</td>
+          </tr>)}</tbody>
+        </table>
+        {!results.length && <EmptyState
+          title={isStudent ? 'No results published yet' : 'No evaluated attempts yet'}
+          text={isStudent ? 'Your examiner has not published a result for your completed examinations yet.' : 'Results will appear here after students submit examinations.'}
+        />}</div>
+      </section>
+    </>}
+  </>
 }
 
 function ActivityPage() {
