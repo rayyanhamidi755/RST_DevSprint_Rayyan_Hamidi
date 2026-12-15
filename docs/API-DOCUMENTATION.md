@@ -10,7 +10,7 @@ Login with `POST /auth/login` and send the returned token in `Authorization: Bea
 
 Request:
 ```json
-{ "email": "admin@examsphere.local", "password": "ExamSphere@123" }
+{ "email": "admin@examsphere.local", "password": "<your configured Development demo password>" }
 ```
 
 Response contains `token`, `expiresAtUtc` and a role-bearing `user` object.
@@ -100,3 +100,14 @@ The student submission endpoint returns a submission receipt only. It does not r
 ## Dashboard overview
 
 `GET /api/dashboard/overview` is available to Administrators and Examiners. Examiner counts, attempts, results and activity are scoped to examinations created by that Examiner. The response includes upcoming/active/completed exam counts, pass/fail counts, monitoring event counts, examination-wise participation and recent student activity.
+
+
+## Security behaviour
+
+- Login is limited to 20 attempts per source IP per minute; excess requests return HTTP 429.
+- Access tokens are JWT bearer tokens with issuer, audience, signature and expiry validation. Every authenticated request also verifies that the account is active and that its current role, email and name still match the JWT claims.
+- Passwords are stored as PBKDF2-SHA256 hashes with per-password random salts and constant-time verification. Unknown/inactive accounts use a dummy hash check to reduce timing-based account enumeration. New accounts require passwords of at least 12 characters.
+- Administrator APIs are role-protected. An administrator cannot deactivate their own account, demote their own role, or deactivate/demote the last active administrator.
+- Student attempt APIs scope all reads and writes to the authenticated student. Correct-answer flags are not included in student-facing question responses.
+- Activity events are allow-listed and capped at 300 records per attempt.
+- Swagger is enabled only in Development. Production deployments must use HTTPS and deployment-managed secrets.

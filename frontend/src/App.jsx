@@ -103,7 +103,7 @@ export default function App() {
 
 function LoginPage({ onLogin }) {
   const [email, setEmail] = useState('admin@examsphere.local')
-  const [password, setPassword] = useState('ExamSphere@123')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event) {
@@ -118,7 +118,7 @@ function LoginPage({ onLogin }) {
       </div>
       <div className="login-panel"><div className="login-form-wrap"><div className="mobile-brand"><div className="brand-mark">E</div><strong>ExamSphere</strong></div><div className="eyebrow">YOUR ACADEMIC WORKSPACE</div><h2>Welcome back</h2><p className="muted">Sign in to continue to your examination workspace.</p>
         <form onSubmit={submit} className="form-stack"><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@institution.edu" required /></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /></label>{error && <div className="inline-error">{error}</div>}<button className="button button-primary button-wide" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <span>→</span></button></form>
-        <div className="demo-access"><div className="demo-title"><span>DEMO ACCESS</span><span className="demo-tag">Development only</span></div><p><b>Administrator</b> admin@examsphere.local</p><p><b>Examiner</b> examiner@examsphere.local</p><p><b>Student</b> student@examsphere.local</p><small>Default password: ExamSphere@123 · Change through EXAMSPHERE_DEMO_PASSWORD before first startup.</small></div>
+        <div className="demo-access"><div className="demo-title"><span>DEMO ACCESS</span><span className="demo-tag">Development only</span></div><p><b>Administrator</b> admin@examsphere.local</p><p><b>Examiner</b> examiner@examsphere.local</p><p><b>Student</b> student@examsphere.local</p><small>Use the unique Development password configured during local setup. Demo accounts are for local development only.</small></div>
         <div className="login-legal">Protected access · ExamSphere</div>
       </div></div>
     </div>
@@ -302,7 +302,7 @@ function PeoplePage({ notify }) {
         <form className="form-grid" onSubmit={saveUser}>
           <label>Full name<input value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} required minLength="2" maxLength="120" /></label>
           <label>Email address<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required maxLength="255" /></label>
-          {!editingUser && <label>Temporary password<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required minLength="8" maxLength="100" autoComplete="new-password" /></label>}
+          {!editingUser && <label>Temporary password<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required minLength="12" maxLength="128" autoComplete="new-password" /></label>}
           <label>Role<select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option>Student</option><option>Examiner</option><option>Administrator</option></select></label>
           {editingUser && <p className="muted full-span">Password is not changed when editing an account. Existing examination records remain associated with this user.</p>}
           {error && <div className="inline-error full-span">{error}</div>}

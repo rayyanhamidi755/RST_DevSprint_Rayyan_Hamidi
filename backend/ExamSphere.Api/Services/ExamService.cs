@@ -135,7 +135,7 @@ public sealed class ExamService(AppDbContext db)
         // Student clients do not need internal question IDs or peer assignment IDs.
         // Never disclose the IDs of other students assigned to the same examination.
         return role == Roles.Student
-            ? dto with { QuestionIds = [], StudentIds = [] }
+            ? dto with { QuestionIds = [], StudentIds = [], AssignedStudentCount = 0 }
             : dto;
     }
 

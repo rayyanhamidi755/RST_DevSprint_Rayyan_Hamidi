@@ -31,11 +31,15 @@ public sealed class AdminController(AdminService admin, DashboardService dashboa
     [HttpPut("users/{id:guid}")]
     public async Task<ActionResult<UserSummaryDto>> UpdateUser(Guid id, UpdateUserRequest request)
     {
-        var user = await admin.UpdateUserAsync(id, request);
+        var actorId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+        var user = await admin.UpdateUserAsync(id, actorId, request);
         return user is null ? NotFound() : Ok(user);
     }
 
     [HttpPatch("users/{id:guid}/status")]
-    public async Task<IActionResult> SetUserStatus(Guid id, UpdateUserStatusRequest request) =>
-        await admin.SetUserActiveAsync(id, request.IsActive) ? NoContent() : NotFound();
+    public async Task<IActionResult> SetUserStatus(Guid id, UpdateUserStatusRequest request)
+    {
+        var actorId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+        return await admin.SetUserActiveAsync(id, actorId, request.IsActive) ? NoContent() : NotFound();
+    }
 }

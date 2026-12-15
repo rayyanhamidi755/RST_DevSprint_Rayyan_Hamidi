@@ -50,7 +50,7 @@ public sealed class AttemptService(AppDbContext db, EvaluationService evaluator)
             x.PassingMarks,
             x.IsPublished,
             x.ExamQuestions.Count,
-            x.Assignments.Count,
+            0, // Do not disclose how many other students are assigned.
             now < x.StartsAtUtc
                 ? "Upcoming"
                 : now >= x.EndsAtUtc
@@ -290,6 +290,12 @@ public sealed class AttemptService(AppDbContext db, EvaluationService evaluator)
         if (attempt.Status != AttemptStatuses.InProgress ||
             DateTime.UtcNow >= attempt.DeadlineAtUtc)
             return;
+
+        // Prevent a client from exhausting storage by flooding monitoring events.
+        const int maxEventsPerAttempt = 300;
+        var existingEventCount = await db.ExamActivityLogs.CountAsync(x => x.ExamAttemptId == attempt.Id);
+        if (existingEventCount >= maxEventsPerAttempt)
+            throw new InvalidOperationException("The activity event limit for this attempt has been reached.");
 
         db.ExamActivityLogs.Add(new ExamActivityLog
         {

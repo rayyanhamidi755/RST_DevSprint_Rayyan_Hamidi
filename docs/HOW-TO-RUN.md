@@ -16,7 +16,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\setup.ps1
 ```
 
-The script requests the PostgreSQL `postgres` password using secure console input, ensures the `examsphere_db` database exists, writes the connection string and JWT signing key to .NET User Secrets, restores packages, generates `InitialCreate`, and applies it.
+The script requests the PostgreSQL `postgres` password and a unique Development demo password (minimum 12 characters) using secure console input, ensures the `examsphere_db` database exists, writes the connection string, JWT signing key and demo password to .NET User Secrets, restores packages, generates `InitialCreate` if absent, and applies all migrations.
 
 ## 3. Run backend
 
@@ -25,7 +25,7 @@ dotnet run --project .\backend\ExamSphere.Api\ExamSphere.Api.csproj
 ```
 
 - API: `http://localhost:5194`
-- Swagger UI: `http://localhost:5194/swagger`
+- Swagger UI: `http://localhost:5194/swagger` (Development only)
 - Health: `http://localhost:5194/health`
 
 ## 4. Run frontend
@@ -45,9 +45,9 @@ Open the Vite local URL (default `http://127.0.0.1:5173`).
 - Admin: `admin@examsphere.local`
 - Examiner: `examiner@examsphere.local`
 - Student: `student@examsphere.local`
-- Default development password: `ExamSphere@123`
+- Password: the unique Development password chosen during setup (all three seeded users share it)
 
-Demo records are seeded only when the Users table is empty. Reset the local database only if you intend to recreate the demo data.
+Demo records are seeded only when the Users table is empty and only in Development. Existing local accounts keep their existing password hashes; rotate previously used demo credentials before sharing access. Configure the Postman collection variable `demoPassword` to the password chosen during setup.
 
 ## 6. Change frontend API URL
 

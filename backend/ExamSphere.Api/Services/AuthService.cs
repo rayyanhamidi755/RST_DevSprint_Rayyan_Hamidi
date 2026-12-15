@@ -15,7 +15,13 @@ public sealed class AuthService(AppDbContext db, PasswordService passwords, ICon
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await db.Users.SingleOrDefaultAsync(x => x.Email == email && x.IsActive);
-        if (user is null || !passwords.Verify(request.Password, user.PasswordHash)) return null;
+        if (user is null)
+        {
+            passwords.VerifyUnknownUser(request.Password);
+            return null;
+        }
+
+        if (!passwords.Verify(request.Password, user.PasswordHash)) return null;
 
         var key = configuration["Jwt:Key"];
         if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32)

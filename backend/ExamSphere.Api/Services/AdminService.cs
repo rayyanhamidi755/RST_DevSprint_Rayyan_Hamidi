@@ -31,7 +31,7 @@ public sealed class AdminService(AppDbContext db, PasswordService passwords)
     }
 
 
-    public async Task<UserSummaryDto?> UpdateUserAsync(Guid id, UpdateUserRequest request)
+    public async Task<UserSummaryDto?> UpdateUserAsync(Guid id, Guid actorId, UpdateUserRequest request)
     {
         var user = await db.Users.FindAsync(id);
         if (user is null) return null;
@@ -40,6 +40,14 @@ public sealed class AdminService(AppDbContext db, PasswordService passwords)
             throw new InvalidOperationException("Role must be Administrator, Examiner or Student.");
         var normalizedRole = role.Equals(Roles.Administrator, StringComparison.OrdinalIgnoreCase) ? Roles.Administrator
             : role.Equals(Roles.Examiner, StringComparison.OrdinalIgnoreCase) ? Roles.Examiner : Roles.Student;
+
+        if (id == actorId && normalizedRole != user.Role)
+            throw new InvalidOperationException("You cannot change your own administrator role.");
+
+        if (user.IsActive && user.Role == Roles.Administrator && normalizedRole != Roles.Administrator &&
+            await db.Users.CountAsync(x => x.Role == Roles.Administrator && x.IsActive) <= 1)
+            throw new InvalidOperationException("The last active administrator cannot be demoted.");
+
         var email = request.Email.Trim().ToLowerInvariant();
         if (await db.Users.AnyAsync(x => x.Id != id && x.Email == email)) throw new InvalidOperationException("An account with this email already exists.");
         user.FullName = request.FullName.Trim();
@@ -49,10 +57,17 @@ public sealed class AdminService(AppDbContext db, PasswordService passwords)
         return new UserSummaryDto(user.Id, user.FullName, user.Email, user.Role, user.IsActive);
     }
 
-    public async Task<bool> SetUserActiveAsync(Guid id, bool active)
+    public async Task<bool> SetUserActiveAsync(Guid id, Guid actorId, bool active)
     {
         var user = await db.Users.FindAsync(id);
         if (user is null) return false;
+        if (id == actorId && !active)
+            throw new InvalidOperationException("You cannot deactivate your own administrator account.");
+
+        if (!active && user.IsActive && user.Role == Roles.Administrator &&
+            await db.Users.CountAsync(x => x.Role == Roles.Administrator && x.IsActive) <= 1)
+            throw new InvalidOperationException("The last active administrator cannot be deactivated.");
+
         user.IsActive = active;
         await db.SaveChangesAsync();
         return true;

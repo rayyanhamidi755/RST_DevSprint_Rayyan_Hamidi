@@ -3,6 +3,7 @@ using ExamSphere.Api.DTOs;
 using ExamSphere.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ExamSphere.Api.Controllers;
 
@@ -12,6 +13,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
 {
     [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     public async Task<ActionResult<LoginResponse>> Login(LoginRequest request)
     {
         var response = await auth.LoginAsync(request);

@@ -13,9 +13,10 @@ public static class DemoSeeder
         if (await db.Users.AnyAsync()) return;
         var passwordService = services.GetRequiredService<PasswordService>();
         var password = Environment.GetEnvironmentVariable("EXAMSPHERE_DEMO_PASSWORD")
-            ?? configuration["Seed:DemoPassword"]
-            ?? "ExamSphere@123";
-        if (password.Length < 8) throw new InvalidOperationException("EXAMSPHERE_DEMO_PASSWORD must be at least 8 characters.");
+            ?? configuration["Seed:DemoPassword"];
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
+            throw new InvalidOperationException(
+                "Set Seed:DemoPassword in .NET User Secrets (at least 12 characters) before the first Development startup.");
 
         var admin = new AppUser { FullName = "System Administrator", Email = "admin@examsphere.local", Role = Roles.Administrator, PasswordHash = passwordService.Hash(password) };
         var examiner = new AppUser { FullName = "Demo Examiner", Email = "examiner@examsphere.local", Role = Roles.Examiner, PasswordHash = passwordService.Hash(password) };

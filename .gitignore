@@ -23,3 +23,10 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local development configuration and certificates
+**/appsettings.Development.json
+**/appsettings.*.local.json
+*.pfx
+*.p12
+**/.aspnet/https/

@@ -36,6 +36,7 @@ if (-not $secretsId) { dotnet user-secrets init --project $project | Out-Host }
 $escapedPassword = $pgPassword.Replace('"', '""')
 $connection = "Host=localhost;Port=5432;Database=examsphere_db;Username=postgres;Password=`"$escapedPassword`""
 dotnet user-secrets set 'ConnectionStrings:DefaultConnection' $connection --project $project | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Could not save the database connection string to User Secrets.' }
 $pgPassword = $null
 $escapedPassword = $null
 $connection = $null
@@ -46,9 +47,23 @@ $rng.GetBytes($jwtBytes)
 $rng.Dispose()
 $jwtKey = [Convert]::ToBase64String($jwtBytes)
 dotnet user-secrets set 'Jwt:Key' $jwtKey --project $project | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Could not save the JWT signing key to User Secrets.' }
 dotnet user-secrets set 'Jwt:Issuer' 'ExamSphere' --project $project | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Could not save the JWT issuer to User Secrets.' }
 dotnet user-secrets set 'Jwt:Audience' 'ExamSphere.Client' --project $project | Out-Host
-dotnet user-secrets set 'Seed:DemoPassword' 'ExamSphere@123' --project $project | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Could not save the JWT audience to User Secrets.' }
+$secureDemoPassword = Read-Host 'Choose a unique demo password (at least 12 characters)' -AsSecureString
+$demoBstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureDemoPassword)
+try { $demoPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($demoBstr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($demoBstr) }
+if ([string]::IsNullOrWhiteSpace($demoPassword) -or $demoPassword.Length -lt 12) {
+    $demoPassword = $null
+    throw 'The demo password must contain at least 12 characters.'
+}
+dotnet user-secrets set 'Seed:DemoPassword' $demoPassword --project $project | Out-Host
+if ($LASTEXITCODE -ne 0) { $demoPassword = $null; throw 'Could not save the demo password to User Secrets.' }
+$demoPassword = $null
+$secureDemoPassword = $null
 
 Write-Host 'Restoring backend packages…' -ForegroundColor Yellow
 dotnet restore $project
@@ -74,10 +89,10 @@ dotnet ef database update --project $project --startup-project $project
 if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
 
 Write-Host "`nSetup completed." -ForegroundColor Green
-Write-Host 'Demo accounts (development only):'
-Write-Host '  admin@examsphere.local     / ExamSphere@123'
-Write-Host '  examiner@examsphere.local  / ExamSphere@123'
-Write-Host '  student@examsphere.local   / ExamSphere@123'
+Write-Host 'Demo accounts (Development only; all use the unique password you just configured in User Secrets):'
+Write-Host '  admin@examsphere.local'
+Write-Host '  examiner@examsphere.local'
+Write-Host '  student@examsphere.local'
 Write-Host "`nStart backend: dotnet run --project `"$project`""
 Write-Host 'Start frontend in another terminal: cd frontend; npm install; npm run dev'
 Write-Host 'Do not publish local user secrets or real credentials.'

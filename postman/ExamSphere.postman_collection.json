@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c0a3496b-648b-48ad-9e6e-5f6c8dc4f91a",
     "name": "ExamSphere API",
-    "description": "ExamSphere API verification collection. Run with the local API at http://localhost:5194. Workflow: login as Administrator, create/select subject and question, list students, create an exam, then login as Student to start/save/submit an attempt. Login as Examiner or Administrator to inspect results and publish or unpublish them. Collection variables are populated by successful responses.",
+    "description": "ExamSphere API verification collection. Run with the local API at http://localhost:5194. Workflow: login as Administrator, create/select subject and question, list students, create an exam, then login as Student to start/save/submit an attempt. Login as Examiner or Administrator to inspect results and publish or unpublish them. Collection variables are populated by successful responses. Set the collection variable demoPassword to the unique Development password chosen during setup before running login requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -73,6 +73,11 @@
     {
       "key": "crudQuestionId",
       "value": ""
+    },
+    {
+      "key": "demoPassword",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -103,7 +108,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           }
@@ -394,7 +399,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },
@@ -533,7 +538,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },
@@ -593,7 +598,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },
@@ -672,7 +677,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },
@@ -765,7 +770,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },
@@ -1173,7 +1178,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },
@@ -1260,7 +1265,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"student@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },
@@ -1315,7 +1320,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           },

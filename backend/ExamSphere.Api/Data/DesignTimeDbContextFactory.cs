@@ -19,7 +19,8 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<App
 
         var connectionString = configuration.GetConnectionString("DefaultConnection");
         if (string.IsNullOrWhiteSpace(connectionString))
-            connectionString = "Host=localhost;Port=5432;Database=examsphere_db;Username=postgres;Password=design-time-only";
+            throw new InvalidOperationException(
+                "ConnectionStrings:DefaultConnection is missing. Configure it in .NET User Secrets or environment variables before using EF tooling.");
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(connectionString)
             .Options;

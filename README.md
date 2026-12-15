@@ -72,9 +72,9 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\setup.ps1
 ```
 
-The script asks for the local `postgres` password without echoing it, creates `examsphere_db` if needed, saves the connection string and JWT signing key in .NET User Secrets, restores .NET packages, generates the `InitialCreate` EF Core migration and applies it.
+The script asks for the local PostgreSQL password and a unique Development demo password without echoing either, creates `examsphere_db` if needed, saves the connection string, JWT signing key and demo password in .NET User Secrets, restores .NET packages, generates `InitialCreate` if needed and applies all migrations.
 
-The script stores development demo credentials in User Secrets. Default demo password is `ExamSphere@123`. Change it before first startup by updating `Seed:DemoPassword` with `dotnet user-secrets set` if you prefer another password.
+The script prompts you to choose a unique Development demo password (minimum 12 characters) and stores it in local .NET User Secrets. No fixed demo password is embedded in the repository. The seeder runs only in the Development environment and only when the database has no users. Set the Postman collection variable `demoPassword` to this same password before running login requests.
 
 4. Start the backend in terminal 1:
 
@@ -91,31 +91,33 @@ npm run dev
 ```
 
 6. Open `http://127.0.0.1:5173` (or the Vite URL printed in your terminal).
-7. Open Swagger at `http://localhost:5194/swagger` and health check at `http://localhost:5194/health`.
+7. Open Swagger at `http://localhost:5194/swagger` (Development only) and health check at `http://localhost:5194/health`.
 
 ### Demo accounts (Development only)
 
 All three accounts are seeded on the first backend startup when the database has no users:
 
-| Role | Email | Default password |
+| Role | Email | Password |
 |---|---|---|
-| Administrator | `admin@examsphere.local` | `ExamSphere@123` |
-| Examiner | `examiner@examsphere.local` | `ExamSphere@123` |
-| Student | `student@examsphere.local` | `ExamSphere@123` |
+| Administrator | `admin@examsphere.local` | The unique password chosen during setup |
+| Examiner | `examiner@examsphere.local` | The same configured Development password |
+| Student | `student@examsphere.local` | The same configured Development password |
 
-The demo examiner owns a seeded Data Structures Fundamentals assessment assigned to the demo student. Do not use these demo credentials in production. The seeder is intended for local development only; set `Seed:Enabled` to `false` for production.
+The demo examiner owns a seeded Data Structures Fundamentals assessment assigned to the demo student. These accounts are Development-only. The seeder is invoked only when `ASPNETCORE_ENVIRONMENT=Development`; never run the application in Development in a publicly accessible environment. Existing local databases keep their already-seeded password; rotate any previously used demo password before sharing access.
 
 ## Environment configuration
 
 Frontend: copy `frontend/.env.example` to `frontend/.env` only if you need to change the API URL.
 
-Backend: use .NET User Secrets or environment variables. Do not store real passwords, database connection strings or signing keys in committed files.
+Backend: use .NET User Secrets or deployment environment variables. Do not store real passwords, database connection strings or signing keys in committed files. For deployment, override `AllowedHosts` with the exact API hostname and `Frontend:Origin` with the exact frontend origin; keep CORS origins specific (never `*`).
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=examsphere_db;Username=postgres;Password=YOUR_LOCAL_PASSWORD" --project .\backend\ExamSphere.Api
 
 dotnet user-secrets set "Jwt:Key" "YOUR_RANDOM_SECRET_AT_LEAST_32_BYTES" --project .\backend\ExamSphere.Api
 ```
+
+See [`docs/SECURITY-REVIEW.md`](docs/SECURITY-REVIEW.md) for implemented security controls, deployment requirements and known MVP limitations.
 
 ## API overview
 
@@ -185,12 +187,13 @@ Suggested commit sequence:
 - This MVP uses one attempt per student per exam.
 - MCQ evaluation is automatic; subjective questions and manual grading are not implemented.
 - Result publication is implemented per examination. Results remain hidden from students until explicitly published by an Administrator or the owning Examiner.
-- Production hardening such as refresh-token rotation, rate limiting, audit retention, deployment secrets, email verification and load testing remains future work.
+- API hardening includes per-IP login throttling, bounded request bodies, activity-event caps, production-only HSTS, development-only Swagger, secure password hashing, immediate JWT invalidation after deactivation/role changes, and protected administrator lifecycle rules.
+- Deployment still requires HTTPS/TLS at the hosting platform or reverse proxy, strong deployment-managed secrets, restricted network/database access, backups, log retention, dependency updates, monitoring and load/security testing. Access tokens are held in browser localStorage in this MVP; this remains exposed to any successful same-origin XSS, so do not add untrusted HTML rendering and consider an HttpOnly-cookie/BFF design for a production deployment.
 
 ## Troubleshooting
 
 - **Database connection refused:** confirm the PostgreSQL Windows service is running and port `5432` is listening.
-- **Login fails:** check the development demo password and make sure the demo seeder ran against an empty database.
+- **Login fails:** check the unique Development demo password chosen during setup and make sure the demo seeder ran against an empty database. Existing databases retain their existing account hashes. If the rate limit is reached, wait for the one-minute window to reset.
 - **CORS error:** verify the frontend URL matches `Frontend:Origin` in configuration (default `http://localhost:5173`).
 - **JWT key error:** rerun the setup script or set `Jwt:Key` in User Secrets.
 - **Migration error:** run `dotnet restore`, then rerun `dotnet ef database update`.
