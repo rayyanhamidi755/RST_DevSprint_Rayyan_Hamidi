@@ -1,0 +1,414 @@
+{
+  "info": {
+    "_postman_id": "c0a3496b-648b-48ad-9e6e-5f6c8dc4f91a",
+    "name": "ExamSphere API",
+    "description": "Core authentication, catalogue, examination, attempt, result and monitoring workflows.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5194/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "subjectId",
+      "value": ""
+    },
+    {
+      "key": "questionId",
+      "value": ""
+    },
+    {
+      "key": "examId",
+      "value": ""
+    },
+    {
+      "key": "attemptId",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login as Administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const body = pm.response.json(); pm.collectionVariables.set('token', body.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@examsphere.local\",\n  \"password\": \"ExamSphere@123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administration and catalogue",
+      "item": [
+        {
+          "name": "Dashboard overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/dashboard/overview"
+          }
+        },
+        {
+          "name": "List users (Administrator)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/users"
+          }
+        },
+        {
+          "name": "List subjects",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/subjects"
+          }
+        },
+        {
+          "name": "Create subject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Data Structures\",\n  \"code\": \"CS201\",\n  \"description\": \"Core data structures\"\n}"
+            },
+            "url": "{{baseUrl}}/subjects"
+          }
+        },
+        {
+          "name": "List questions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/questions"
+          }
+        },
+        {
+          "name": "Create MCQ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectId\": \"{{subjectId}}\",\n  \"text\": \"Which data structure follows FIFO?\",\n  \"difficulty\": \"Easy\",\n  \"marks\": 2,\n  \"options\": [\n    { \"text\": \"Stack\", \"isCorrect\": false },\n    { \"text\": \"Queue\", \"isCorrect\": true },\n    { \"text\": \"Tree\", \"isCorrect\": false },\n    { \"text\": \"Graph\", \"isCorrect\": false }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/questions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Examinations",
+      "item": [
+        {
+          "name": "List examinations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/exams"
+          }
+        },
+        {
+          "name": "Create examination",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Data Structures Assessment\",\n  \"description\": \"Demonstration assessment\",\n  \"subjectId\": \"{{subjectId}}\",\n  \"questionIds\": [\"{{questionId}}\"],\n  \"studentIds\": [\"{{studentId}}\"],\n  \"startsAtUtc\": \"{{startAtUtc}}\",\n  \"endsAtUtc\": \"{{endAtUtc}}\",\n  \"durationMinutes\": 30,\n  \"passingMarks\": 1,\n  \"isPublished\": true\n}"
+            },
+            "url": "{{baseUrl}}/exams"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student attempt workflow (login as Student first)",
+      "item": [
+        {
+          "name": "Start attempt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/exams/{{examId}}/start"
+          }
+        },
+        {
+          "name": "Get / restore attempt",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{attemptId}}"
+          }
+        },
+        {
+          "name": "Save answer",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionId\": \"{{questionId}}\",\n  \"selectedOptionId\": null\n}"
+            },
+            "url": "{{baseUrl}}/attempts/{{attemptId}}/answers"
+          }
+        },
+        {
+          "name": "Record tab-hidden event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventType\": \"tab-hidden\",\n  \"details\": \"Postman test event\"\n}"
+            },
+            "url": "{{baseUrl}}/attempts/{{attemptId}}/events"
+          }
+        },
+        {
+          "name": "Submit attempt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{attemptId}}/submit"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Results and monitoring",
+      "item": [
+        {
+          "name": "My results",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/results/my"
+          }
+        },
+        {
+          "name": "Activity events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/monitoring/events"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verification / negative paths",
+      "item": [
+        {
+          "name": "Unauthorized access (remove Authorization header)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users"
+          }
+        },
+        {
+          "name": "Invalid question input (only three options)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectId\": \"{{subjectId}}\",\n  \"text\": \"This request should be rejected because it has only three options.\",\n  \"difficulty\": \"Easy\",\n  \"marks\": 1,\n  \"options\": [\n    {\"text\":\"A\",\"isCorrect\":true},\n    {\"text\":\"B\",\"isCorrect\":false},\n    {\"text\":\"C\",\"isCorrect\":false}\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/questions"
+          }
+        },
+        {
+          "name": "Start exam outside schedule (expected 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/exams/{{examId}}/start"
+          }
+        },
+        {
+          "name": "Submit finalized attempt (run twice; result must not duplicate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/attempts/{{attemptId}}/submit"
+          }
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const start = new Date(Date.now() + 5 * 60 * 1000);",
+          "const end = new Date(Date.now() + 2 * 60 * 60 * 1000);",
+          "pm.collectionVariables.set('startAtUtc', start.toISOString());",
+          "pm.collectionVariables.set('endAtUtc', end.toISOString());"
+        ]
+      }
+    }
+  ]
+}

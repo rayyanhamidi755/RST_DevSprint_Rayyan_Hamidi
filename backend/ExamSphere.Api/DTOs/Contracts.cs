@@ -1,0 +1,75 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace ExamSphere.Api.DTOs;
+
+public record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
+public record UserSummaryDto(Guid Id, string FullName, string Email, string Role, bool IsActive);
+public record LoginResponse(string Token, DateTime ExpiresAtUtc, UserSummaryDto User);
+public record CreateUserRequest(
+    [Required, MinLength(2), MaxLength(120)] string FullName,
+    [Required, EmailAddress, MaxLength(255)] string Email,
+    [Required, MinLength(8), MaxLength(100)] string Password,
+    [Required] string Role);
+public record CreateSubjectRequest([Required, MaxLength(120)] string Name, [Required, MaxLength(24)] string Code, [MaxLength(500)] string? Description);
+public record UpdateUserStatusRequest(bool IsActive);
+public record UpdateUserRequest([Required, MinLength(2), MaxLength(120)] string FullName, [Required, EmailAddress, MaxLength(255)] string Email, string Role);
+public record SubjectDto(Guid Id, string Name, string Code, string? Description, bool IsActive);
+public record OptionInput([Required, MaxLength(500)] string Text, bool IsCorrect);
+public record CreateQuestionRequest(Guid SubjectId, [Required, MinLength(10), MaxLength(2000)] string Text, [Required] string Difficulty, [Range(typeof(decimal), "0.5", "100")] decimal Marks, [Required] List<OptionInput> Options);
+public record QuestionOptionDto(Guid Id, string Text, bool? IsCorrect);
+public record QuestionDto(Guid Id, Guid SubjectId, string SubjectName, string Text, string Difficulty, decimal Marks, IReadOnlyList<QuestionOptionDto> Options);
+public record CreateExamRequest(
+    [Required, MaxLength(160)] string Title,
+    [MaxLength(2000)] string? Description,
+    Guid SubjectId,
+    [Required] List<Guid> QuestionIds,
+    [Required] List<Guid> StudentIds,
+    DateTimeOffset StartsAtUtc,
+    DateTimeOffset EndsAtUtc,
+    int? DurationMinutes,
+    decimal PassingMarks,
+    bool IsPublished = true);
+public record ExamDto(
+    Guid Id,
+    string Title,
+    string Description,
+    string SubjectName,
+    Guid SubjectId,
+    DateTime StartsAtUtc,
+    DateTime EndsAtUtc,
+    int? DurationMinutes,
+    decimal TotalMarks,
+    decimal PassingMarks,
+    bool IsPublished,
+    int QuestionCount,
+    int AssignedStudentCount,
+    string? Status,
+    List<Guid> QuestionIds,
+    List<Guid> StudentIds
+);
+public record AssignStudentsRequest(List<Guid> StudentIds);
+public record PublishExamRequest(bool IsPublished);
+public record StudentOptionDto(Guid Id, string Text);
+public record StudentQuestionDto(Guid Id, string Text, string Difficulty, decimal Marks, IReadOnlyList<StudentOptionDto> Options, Guid? SelectedOptionId);
+public record AttemptDto(Guid Id, Guid ExamId, string ExamTitle, DateTime StartedAtUtc, DateTime DeadlineAtUtc, DateTime ServerTimeUtc, string Status,
+    IReadOnlyList<StudentQuestionDto> Questions, int AnsweredCount, int TotalQuestions);
+public record SaveAnswerRequest(Guid QuestionId, Guid? SelectedOptionId);
+public record ActivityEventRequest([Required] string EventType, [MaxLength(300)] string? Details);
+public record ResultDto(Guid Id, Guid ExamId, string ExamTitle, Guid StudentId, string StudentName, decimal Score,
+    decimal TotalMarks, decimal Percentage, bool Passed, DateTime GeneratedAtUtc);
+public record OverviewDto(int TotalStudents, int TotalExaminers, int TotalExams, int ActiveExams, int CompletedExams,
+    int TotalAttempts, int FlaggedEvents, int TotalResults, decimal AverageScore);
+public record ActivityDto(Guid Id, Guid AttemptId, Guid StudentId, string StudentName, string ExamTitle, string EventType, string? Details, DateTime OccurredAtUtc);
+public record CreateExamResultDto(Guid AttemptId, string Status, ResultDto? Result);
+public record UpdateExamRequest(
+    [Required, MaxLength(160)] string Title,
+    [MaxLength(2000)] string? Description,
+    Guid SubjectId,
+    [Required] List<Guid> QuestionIds,
+    [Required] List<Guid> StudentIds,
+    DateTimeOffset StartsAtUtc,
+    DateTimeOffset EndsAtUtc,
+    int? DurationMinutes,
+    decimal PassingMarks,
+    bool IsPublished = false
+);
